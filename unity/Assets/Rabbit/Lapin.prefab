@@ -47,20 +47,20 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::AGL3D.LapinBalade
   zone: {fileID: 0}
-  sols: []
-  vitesse: 0.25
+  floors: []
+  speed: 0.25
   acceleration: 0.8
-  vitesseRotation: 300
+  turnSpeed: 300
   pauseMin: 1.5
   pauseMax: 4.5
-  vitessePilote: 0.4
-  vitesseCourse: 0.9
-  hauteurSaut: 0.25
-  gravite: 12
-  rotationPilote: 140
-  accelerationPilote: 1.5
+  driveSpeed: 0.4
+  runSpeed: 0.9
+  jumpHeight: 0.25
+  gravity: 12
+  driveTurnSpeed: 140
+  driveAcceleration: 1.5
   animator: {fileID: 2389273973413906934}
-  vitesseNaturelle: 0.35
+  naturalSpeed: 0.35
 --- !u!114 &7310589242959448000
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -74,9 +74,9 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::AGL3D.LapinPilotage
   distance: 1.3
-  inclinaison: 30
-  hauteurVisee: 0.35
-  avanceVisee: 0.5
+  tilt: 30
+  aimHeight: 0.35
+  aimAhead: 0.5
 --- !u!1001 &2813303345024795733
 PrefabInstance:
   m_ObjectHideFlags: 0

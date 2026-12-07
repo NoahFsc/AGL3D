@@ -69,7 +69,7 @@ namespace AGL3D
             foreach (var point in points)
             {
                 if (point == null || string.IsNullOrEmpty(point.key)) continue;
-                if (!previous.TryGetValue(point.key, out var etat) || etat != point.etat) changed = point.etat;
+                if (!previous.TryGetValue(point.key, out var state) || state != point.etat) changed = point.etat;
             }
 
             previous.Clear();

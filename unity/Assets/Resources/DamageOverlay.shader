@@ -1,6 +1,6 @@
 // Voile du mode Comparer : couleur unie et transparente posée sur un élément dégradé,
 // légèrement avancée en profondeur pour passer devant lui.
-Shader "AGL3D/Voile degradation"
+Shader "AGL3D/Damage overlay"
 {
     Properties
     {

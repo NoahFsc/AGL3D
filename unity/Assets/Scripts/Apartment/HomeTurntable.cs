@@ -11,36 +11,36 @@ namespace AGL3D
     /// </summary>
     [DisallowMultipleComponent]
     [DefaultExecutionOrder(-100)]
-    public class RotationAccueil : MonoBehaviour
+    public class HomeTurntable : MonoBehaviour
     {
         [Tooltip("Maquette à faire tourner (prefab Appartement).")]
-        [SerializeField] private Transform maquette;
+        [SerializeField] private Transform model;
         [Tooltip("Vitesse de rotation en mode accueil, en degrés par seconde.")]
-        [SerializeField] private float vitesse = 8f;
+        [SerializeField] private float speed = 8f;
         [Tooltip("Durée du retour à la position de départ quand le mode change, en secondes.")]
-        [SerializeField] private float dureeRetour = 1f;
+        [SerializeField] private float returnDuration = 1f;
 
         private WebBridge bridge;
         private Vector3 pivot;
-        private Vector3 positionDepart;
-        private Quaternion rotationDepart;
+        private Vector3 startPosition;
+        private Quaternion startRotation;
         private float angle;
-        private bool enAccueil;
-        private bool retourEnCours;
-        private float angleDebutRetour;
-        private float tempsRetour;
+        private bool atHome;
+        private bool returning;
+        private float returnStartAngle;
+        private float returnTime;
 
         private void Start()
         {
-            if (maquette == null)
+            if (model == null)
             {
-                Debug.LogWarning("[RotationAccueil] Aucune maquette assignée.", this);
+                Debug.LogWarning("[HomeTurntable] Aucune maquette assignée.", this);
                 enabled = false;
                 return;
             }
-            positionDepart = maquette.position;
-            rotationDepart = maquette.rotation;
-            pivot = CentreMaquette();
+            startPosition = model.position;
+            startRotation = model.rotation;
+            pivot = ModelCenter();
 
             bridge = WebBridge.Instance;
             if (bridge == null) return;
@@ -57,88 +57,88 @@ namespace AGL3D
             bridge.FocusElementReceived -= OnFocusElement;
         }
 
-        private void OnInitReceived(InitPayload payload) => DefinirMode(payload.mode);
+        private void OnInitReceived(InitPayload payload) => SetMode(payload.mode);
 
-        private void OnFocusRoom(FocusRoomPayload payload) => RemettreEnPlace();
+        private void OnFocusRoom(FocusRoomPayload payload) => ResetPose();
 
-        private void OnFocusElement(FocusElementPayload payload) => RemettreEnPlace();
+        private void OnFocusElement(FocusElementPayload payload) => ResetPose();
 
         /// <summary>Lance la rotation en mode accueil ; ailleurs, ramène en douceur une maquette qui tourne.</summary>
-        public void DefinirMode(string mode)
+        public void SetMode(string mode)
         {
             if (mode == "accueil")
             {
-                enAccueil = true;
-                retourEnCours = false;
+                atHome = true;
+                returning = false;
                 return;
             }
-            if (!enAccueil) return;
-            enAccueil = false;
-            retourEnCours = true;
-            angleDebutRetour = Mathf.DeltaAngle(0f, angle);
-            tempsRetour = 0f;
+            if (!atHome) return;
+            atHome = false;
+            returning = true;
+            returnStartAngle = Mathf.DeltaAngle(0f, angle);
+            returnTime = 0f;
         }
 
         private void Update()
         {
-            if (enAccueil)
+            if (atHome)
             {
                 if (Interaction())
                 {
-                    enAccueil = false;
+                    atHome = false;
                     return;
                 }
-                angle = Mathf.Repeat(angle + vitesse * Time.deltaTime, 360f);
-                Appliquer();
+                angle = Mathf.Repeat(angle + speed * Time.deltaTime, 360f);
+                ApplyState();
             }
-            else if (retourEnCours)
+            else if (returning)
             {
-                tempsRetour += Time.deltaTime;
-                float t = dureeRetour > 0f ? Mathf.Clamp01(tempsRetour / dureeRetour) : 1f;
-                angle = Mathf.Lerp(angleDebutRetour, 0f, Mathf.SmoothStep(0f, 1f, t));
-                Appliquer();
-                if (t >= 1f) retourEnCours = false;
+                returnTime += Time.deltaTime;
+                float t = returnDuration > 0f ? Mathf.Clamp01(returnTime / returnDuration) : 1f;
+                angle = Mathf.Lerp(returnStartAngle, 0f, Mathf.SmoothStep(0f, 1f, t));
+                ApplyState();
+                if (t >= 1f) returning = false;
             }
         }
 
         /// <summary>Vrai si l'utilisateur clique, tourne la vue ou zoome sur la 3D. Le survol ne compte pas.</summary>
         private static bool Interaction()
         {
-            var souris = Mouse.current;
-            if (souris == null || !CanvasPointer.IsInside) return false;
-            return souris.leftButton.wasPressedThisFrame
-                || souris.rightButton.wasPressedThisFrame
-                || souris.middleButton.wasPressedThisFrame
-                || souris.scroll.ReadValue().y != 0f;
+            var mouse = Mouse.current;
+            if (mouse == null || !CanvasPointer.IsInside) return false;
+            return mouse.leftButton.wasPressedThisFrame
+                || mouse.rightButton.wasPressedThisFrame
+                || mouse.middleButton.wasPressedThisFrame
+                || mouse.scroll.ReadValue().y != 0f;
         }
 
         /// <summary>Remet la maquette à sa position de départ d'un coup et arrête toute rotation.</summary>
-        private void RemettreEnPlace()
+        private void ResetPose()
         {
-            enAccueil = false;
-            retourEnCours = false;
+            atHome = false;
+            returning = false;
             angle = 0f;
-            Appliquer();
+            ApplyState();
         }
 
         /// <summary>Tourne la maquette de <see cref="angle"/> autour de l'axe vertical de son centre.</summary>
-        private void Appliquer()
+        private void ApplyState()
         {
             Quaternion rotation = Quaternion.AngleAxis(angle, Vector3.up);
-            maquette.SetPositionAndRotation(
-                pivot + rotation * (positionDepart - pivot),
-                rotation * rotationDepart);
+            model.SetPositionAndRotation(
+                pivot + rotation * (startPosition - pivot),
+                rotation * startRotation);
             Physics.SyncTransforms();
         }
 
         /// <summary>Centre des rendus de la maquette, pour qu'elle tourne sur elle-même.</summary>
-        private Vector3 CentreMaquette()
+        private Vector3 ModelCenter()
         {
-            var rendus = maquette.GetComponentsInChildren<Renderer>();
-            if (rendus.Length == 0) return maquette.position;
-            Bounds limites = rendus[0].bounds;
-            foreach (var rendu in rendus) limites.Encapsulate(rendu.bounds);
-            return limites.center;
+            var rends = model.GetComponentsInChildren<Renderer>();
+            if (rends.Length == 0) return model.position;
+            Bounds limits = rends[0].bounds;
+            foreach (var rend in rends) limits.Encapsulate(rend.bounds);
+            return limits.center;
         }
     }
 }

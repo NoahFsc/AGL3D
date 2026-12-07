@@ -7,171 +7,171 @@ namespace AGL3D
 {
     /// <summary>
     /// Lapin qui se promène d'une pièce à l'autre sur un NavMesh construit au démarrage, dans le
-    /// repère de la maquette pour la suivre quand elle tourne. <see cref="Piloter"/> donne la
+    /// repère de la maquette pour la suivre quand elle tourne. <see cref="SetDriven"/> donne la
     /// main au clavier.
     /// </summary>
-    public class LapinBalade : MonoBehaviour
+    public class RabbitWander : MonoBehaviour
     {
         [Header("Terrain")]
         [Tooltip("Maquette dont les colliders forment le terrain. Par défaut : le parent.")]
         [SerializeField] private Transform zone;
         [Tooltip("Sols où le lapin choisit ses destinations. Par défaut : les enfants de Sols.")]
-        [SerializeField] private BoxCollider[] sols;
+        [SerializeField] private BoxCollider[] floors;
 
         [Header("Déplacement")]
         [Tooltip("Vitesse de marche, en mètres par seconde.")]
-        [SerializeField] private float vitesse = 0.25f;
+        [SerializeField] private float speed = 0.25f;
         [Tooltip("Accélération au départ et freinage à l'arrivée, en m/s².")]
         [SerializeField] private float acceleration = 0.8f;
         [Tooltip("Vitesse de rotation, en degrés par seconde.")]
-        [SerializeField] private float vitesseRotation = 300f;
+        [SerializeField] private float turnSpeed = 300f;
         [SerializeField] private float pauseMin = 1.5f;
         [SerializeField] private float pauseMax = 4.5f;
 
         [Header("Pilotage au clavier")]
         [Tooltip("Vitesse en marche avant ; la marche arrière va deux fois moins vite.")]
-        [SerializeField] private float vitessePilote = 0.4f;
+        [SerializeField] private float driveSpeed = 0.4f;
         [Tooltip("Vitesse en courant (Maj maintenue).")]
-        [SerializeField] private float vitesseCourse = 0.9f;
+        [SerializeField] private float runSpeed = 0.9f;
         [Tooltip("Hauteur du saut (Espace), en mètres.")]
-        [SerializeField] private float hauteurSaut = 0.25f;
-        [SerializeField] private float gravite = 12f;
+        [SerializeField] private float jumpHeight = 0.25f;
+        [SerializeField] private float gravity = 12f;
         [Tooltip("Vitesse de rotation sur place, en degrés par seconde.")]
-        [SerializeField] private float rotationPilote = 140f;
-        [SerializeField] private float accelerationPilote = 1.5f;
+        [SerializeField] private float driveTurnSpeed = 140f;
+        [SerializeField] private float driveAcceleration = 1.5f;
 
         [Header("Animation")]
         [Tooltip("Animator du modèle. Par défaut : le premier trouvé dans les enfants.")]
         [SerializeField] private Animator animator;
         [Tooltip("Vitesse à laquelle le cycle de bonds ne fait pas glisser les pattes, à l'échelle du modèle.")]
-        [SerializeField] private float vitesseNaturelle = 0.35f;
+        [SerializeField] private float naturalSpeed = 0.35f;
 
         // Taille du lapin pour le NavMesh.
-        private const float RayonAgent = 0.1f;
-        private const float HauteurAgent = 0.3f;
+        private const float AgentRadius = 0.1f;
+        private const float AgentHeight = 0.3f;
 
-        private NavMeshBuildSettings reglages;
+        private NavMeshBuildSettings settings;
         private NavMeshDataInstance navMesh;
-        private NavMeshQueryFilter filtre;
-        private NavMeshPath cheminCourant;
-        private Vector3[] etapes = System.Array.Empty<Vector3>();
-        private int etape;
-        private bool enPause = true;
-        private float attente;
+        private NavMeshQueryFilter filter;
+        private NavMeshPath currentPath;
+        private Vector3[] steps = System.Array.Empty<Vector3>();
+        private int step;
+        private bool paused = true;
+        private float waitTime;
 
-        private float vitesseActuelle;
-        private bool tourneSurPlace;
+        private float currentSpeed;
+        private bool turningInPlace;
 
         /// <summary>Vrai quand le lapin obéit au clavier au lieu de se promener.</summary>
-        public bool Pilote { get; private set; }
-        private static readonly int ParamVitesse = Animator.StringToHash("Vitesse");
-        private static readonly int ParamCadence = Animator.StringToHash("Cadence");
-        private static readonly int ParamEnLair = Animator.StringToHash("EnLair");
+        public bool IsDriven { get; private set; }
+        private static readonly int SpeedParam = Animator.StringToHash("Vitesse");
+        private static readonly int CadenceParam = Animator.StringToHash("Cadence");
+        private static readonly int AirborneParam = Animator.StringToHash("EnLair");
 
         // Saut : seul le modèle s'élève, la racine reste au sol sur le NavMesh.
-        private float hauteur, vitesseVerticale;
-        private bool enLair;
+        private float height, verticalSpeed;
+        private bool airborne;
 
         private void Awake()
         {
             if (zone == null) zone = transform.parent;
-            if ((sols == null || sols.Length == 0) && zone != null)
+            if ((floors == null || floors.Length == 0) && zone != null)
             {
-                var groupe = zone.Find("Sols");
-                if (groupe != null) sols = groupe.GetComponentsInChildren<BoxCollider>();
+                var group = zone.Find("Sols");
+                if (group != null) floors = group.GetComponentsInChildren<BoxCollider>();
             }
             if (animator == null) animator = GetComponentInChildren<Animator>();
-            cheminCourant = new NavMeshPath();
+            currentPath = new NavMeshPath();
         }
 
         private void Start()
         {
-            if (zone == null || sols == null || sols.Length == 0)
+            if (zone == null || floors == null || floors.Length == 0)
             {
-                Debug.LogWarning("[LapinBalade] Pas de maquette ni de sols : le lapin reste sur place.", this);
+                Debug.LogWarning("[RabbitWander] Pas de maquette ni de sols : le lapin reste sur place.", this);
                 enabled = false;
                 return;
             }
-            ConstruireNavMesh();
-            if (NavMesh.SamplePosition(transform.localPosition, out var prise, 1f, filtre))
-                transform.localPosition = prise.position;
-            attente = Random.Range(0.5f, pauseMin);
+            BuildNavMesh();
+            if (NavMesh.SamplePosition(transform.localPosition, out var socket, 1f, filter))
+                transform.localPosition = socket.position;
+            waitTime = Random.Range(0.5f, pauseMin);
         }
 
         private void OnDestroy()
         {
             if (navMesh.valid) navMesh.Remove();
-            if (reglages.agentTypeID != 0) NavMesh.RemoveSettings(reglages.agentTypeID);
+            if (settings.agentTypeID != 0) NavMesh.RemoveSettings(settings.agentTypeID);
         }
 
         /// <summary>NavMesh des colliders de la maquette, exprimé dans son repère local.</summary>
-        private void ConstruireNavMesh()
+        private void BuildNavMesh()
         {
-            reglages = NavMesh.CreateSettings();
-            reglages.agentRadius = RayonAgent;
-            reglages.agentHeight = HauteurAgent;
-            reglages.agentClimb = 0.04f;
-            reglages.agentSlope = 10f;
-            reglages.overrideVoxelSize = true;
-            reglages.voxelSize = RayonAgent / 3f;
-            reglages.minRegionArea = 0.05f;
+            settings = NavMesh.CreateSettings();
+            settings.agentRadius = AgentRadius;
+            settings.agentHeight = AgentHeight;
+            settings.agentClimb = 0.04f;
+            settings.agentSlope = 10f;
+            settings.overrideVoxelSize = true;
+            settings.voxelSize = AgentRadius / 3f;
+            settings.minRegionArea = 0.05f;
 
             var sources = new List<NavMeshBuildSource>();
             NavMeshBuilder.CollectSources(zone, ~0, NavMeshCollectGeometry.PhysicsColliders, 0,
                 new List<NavMeshBuildMarkup>(), sources);
-            var versLocal = zone.worldToLocalMatrix;
+            var toLocal = zone.worldToLocalMatrix;
             for (int i = 0; i < sources.Count; i++)
             {
                 var source = sources[i];
-                source.transform = versLocal * source.transform;
+                source.transform = toLocal * source.transform;
                 sources[i] = source;
             }
 
-            var limites = new Bounds(Vector3.zero, new Vector3(40f, 10f, 40f));
-            var donnees = NavMeshBuilder.BuildNavMeshData(reglages, sources, limites, Vector3.zero, Quaternion.identity);
-            navMesh = NavMesh.AddNavMeshData(donnees);
-            filtre = new NavMeshQueryFilter { agentTypeID = reglages.agentTypeID, areaMask = NavMesh.AllAreas };
+            var limits = new Bounds(Vector3.zero, new Vector3(40f, 10f, 40f));
+            var data = NavMeshBuilder.BuildNavMeshData(settings, sources, limits, Vector3.zero, Quaternion.identity);
+            navMesh = NavMesh.AddNavMeshData(data);
+            filter = new NavMeshQueryFilter { agentTypeID = settings.agentTypeID, areaMask = NavMesh.AllAreas };
         }
 
         /// <summary>Donne ou rend la main au clavier. En rendant la main, le lapin repart se promener.</summary>
-        public void Piloter(bool actif)
+        public void SetDriven(bool active)
         {
-            Pilote = actif;
-            etapes = System.Array.Empty<Vector3>();
-            enPause = true;
-            attente = actif ? 0f : Random.Range(pauseMin, pauseMax);
-            if (actif) return;
-            vitesseActuelle = 0f;
-            Atterrir();
+            IsDriven = active;
+            steps = System.Array.Empty<Vector3>();
+            paused = true;
+            waitTime = active ? 0f : Random.Range(pauseMin, pauseMax);
+            if (active) return;
+            currentSpeed = 0f;
+            Land();
         }
 
         private void Update()
         {
             float dt = Time.deltaTime;
-            tourneSurPlace = false;
-            if (Pilote)
+            turningInPlace = false;
+            if (IsDriven)
             {
-                Conduire(dt);
-                Sauter(dt);
+                Drive(dt);
+                Jump(dt);
             }
-            else if (enPause)
+            else if (paused)
             {
-                attente -= dt;
-                if (attente <= 0f && ChoisirDestination()) enPause = false;
+                waitTime -= dt;
+                if (waitTime <= 0f && PickDestination()) paused = false;
             }
             else
             {
-                Avancer(dt);
+                MoveForward(dt);
             }
-            if (!Pilote && enPause) vitesseActuelle = 0f;
+            if (!IsDriven && paused) currentSpeed = 0f;
             if (animator != null)
             {
                 // Il sautille en tournant sur place ; la cadence suit la vitesse, à l'envers en marche arrière.
-                float allure = Mathf.Max(Mathf.Abs(vitesseActuelle), tourneSurPlace ? 0.1f : 0f);
-                float cadence = Mathf.Max(0.4f, allure / vitesseNaturelle);
-                animator.SetFloat(ParamVitesse, allure);
-                animator.SetFloat(ParamCadence, vitesseActuelle < -0.01f ? -cadence : cadence);
-                animator.SetBool(ParamEnLair, enLair);
+                float allure = Mathf.Max(Mathf.Abs(currentSpeed), turningInPlace ? 0.1f : 0f);
+                float cadence = Mathf.Max(0.4f, allure / naturalSpeed);
+                animator.SetFloat(SpeedParam, allure);
+                animator.SetFloat(CadenceParam, currentSpeed < -0.01f ? -cadence : cadence);
+                animator.SetBool(AirborneParam, airborne);
             }
         }
 
@@ -179,121 +179,121 @@ namespace AGL3D
         /// ZQSD (WASD en QWERTY) ou flèches pour avancer et tourner, Maj pour courir. Le lapin glisse
         /// le long des murs.
         /// </summary>
-        private void Conduire(float dt)
+        private void Drive(float dt)
         {
-            var clavier = Keyboard.current;
-            float avant = 0f, tourne = 0f;
-            if (clavier != null)
+            var keyboard = Keyboard.current;
+            float forwardInput = 0f, turnInput = 0f;
+            if (keyboard != null)
             {
-                if (clavier.wKey.isPressed || clavier.upArrowKey.isPressed) avant += 1f;
-                if (clavier.sKey.isPressed || clavier.downArrowKey.isPressed) avant -= 1f;
-                if (clavier.aKey.isPressed || clavier.leftArrowKey.isPressed) tourne -= 1f;
-                if (clavier.dKey.isPressed || clavier.rightArrowKey.isPressed) tourne += 1f;
+                if (keyboard.wKey.isPressed || keyboard.upArrowKey.isPressed) forwardInput += 1f;
+                if (keyboard.sKey.isPressed || keyboard.downArrowKey.isPressed) forwardInput -= 1f;
+                if (keyboard.aKey.isPressed || keyboard.leftArrowKey.isPressed) turnInput -= 1f;
+                if (keyboard.dKey.isPressed || keyboard.rightArrowKey.isPressed) turnInput += 1f;
             }
 
-            transform.localRotation *= Quaternion.Euler(0f, tourne * rotationPilote * dt, 0f);
-            tourneSurPlace = tourne != 0f;
+            transform.localRotation *= Quaternion.Euler(0f, turnInput * driveTurnSpeed * dt, 0f);
+            turningInPlace = turnInput != 0f;
 
-            bool court = clavier != null && clavier.shiftKey.isPressed;
-            float visee = avant > 0f ? (court ? vitesseCourse : vitessePilote) : avant < 0f ? -vitessePilote * 0.5f : 0f;
-            vitesseActuelle = Mathf.MoveTowards(vitesseActuelle, visee, accelerationPilote * dt);
-            if (Mathf.Abs(vitesseActuelle) < 0.001f) return;
+            bool sprinting = keyboard != null && keyboard.shiftKey.isPressed;
+            float aim = forwardInput > 0f ? (sprinting ? runSpeed : driveSpeed) : forwardInput < 0f ? -driveSpeed * 0.5f : 0f;
+            currentSpeed = Mathf.MoveTowards(currentSpeed, aim, driveAcceleration * dt);
+            if (Mathf.Abs(currentSpeed) < 0.001f) return;
 
-            var depart = transform.localPosition;
-            var deplacement = transform.localRotation * Vector3.forward * (vitesseActuelle * dt);
-            var arrivee = depart + deplacement;
-            if (NavMesh.Raycast(depart, arrivee, out var bord, filtre))
+            var from = transform.localPosition;
+            var movement = transform.localRotation * Vector3.forward * (currentSpeed * dt);
+            var arrival = from + movement;
+            if (NavMesh.Raycast(from, arrival, out var edge, filter))
             {
-                var glisse = Vector3.ProjectOnPlane(arrivee - bord.position, bord.normal);
-                arrivee = bord.position + glisse;
-                if (NavMesh.Raycast(bord.position, arrivee, out var bord2, filtre)) arrivee = bord2.position;
+                var slide = Vector3.ProjectOnPlane(arrival - edge.position, edge.normal);
+                arrival = edge.position + slide;
+                if (NavMesh.Raycast(edge.position, arrival, out var edge2, filter)) arrival = edge2.position;
             }
-            if (NavMesh.SamplePosition(arrivee, out var prise, 0.2f, filtre)) arrivee.y = prise.position.y;
-            transform.localPosition = arrivee;
+            if (NavMesh.SamplePosition(arrival, out var socket, 0.2f, filter)) arrival.y = socket.position.y;
+            transform.localPosition = arrival;
         }
 
         /// <summary>Espace : saut balistique ; seul le modèle s'élève au-dessus de la racine.</summary>
-        private void Sauter(float dt)
+        private void Jump(float dt)
         {
-            var clavier = Keyboard.current;
-            if (!enLair && clavier != null && clavier.spaceKey.wasPressedThisFrame)
+            var keyboard = Keyboard.current;
+            if (!airborne && keyboard != null && keyboard.spaceKey.wasPressedThisFrame)
             {
-                enLair = true;
-                vitesseVerticale = Mathf.Sqrt(2f * gravite * hauteurSaut);
+                airborne = true;
+                verticalSpeed = Mathf.Sqrt(2f * gravity * jumpHeight);
             }
-            if (!enLair) return;
+            if (!airborne) return;
 
-            vitesseVerticale -= gravite * dt;
-            hauteur += vitesseVerticale * dt;
-            if (hauteur <= 0f) Atterrir();
-            if (animator != null) animator.transform.localPosition = Vector3.up * hauteur;
+            verticalSpeed -= gravity * dt;
+            height += verticalSpeed * dt;
+            if (height <= 0f) Land();
+            if (animator != null) animator.transform.localPosition = Vector3.up * height;
         }
 
-        private void Atterrir()
+        private void Land()
         {
-            enLair = false;
-            hauteur = 0f;
-            vitesseVerticale = 0f;
+            airborne = false;
+            height = 0f;
+            verticalSpeed = 0f;
             if (animator != null) animator.transform.localPosition = Vector3.zero;
         }
 
         /// <summary>Choisit un point au hasard sur un des sols, joignable par un chemin complet.</summary>
-        private bool ChoisirDestination()
+        private bool PickDestination()
         {
-            for (int essai = 0; essai < 12; essai++)
+            for (int attempt = 0; attempt < 12; attempt++)
             {
-                var sol = sols[Random.Range(0, sols.Length)];
-                var a = zone.InverseTransformPoint(sol.transform.TransformPoint(sol.center - sol.size / 2f));
-                var b = zone.InverseTransformPoint(sol.transform.TransformPoint(sol.center + sol.size / 2f));
+                var floor = floors[Random.Range(0, floors.Length)];
+                var a = zone.InverseTransformPoint(floor.transform.TransformPoint(floor.center - floor.size / 2f));
+                var b = zone.InverseTransformPoint(floor.transform.TransformPoint(floor.center + floor.size / 2f));
                 var point = new Vector3(
                     Random.Range(Mathf.Min(a.x, b.x) + 0.3f, Mathf.Max(a.x, b.x) - 0.3f),
                     Mathf.Max(a.y, b.y),
                     Random.Range(Mathf.Min(a.z, b.z) + 0.3f, Mathf.Max(a.z, b.z) - 0.3f));
 
-                if (!NavMesh.SamplePosition(point, out var prise, 0.3f, filtre)) continue;
-                if (Vector3.Distance(prise.position, transform.localPosition) < 0.6f) continue;
-                if (!NavMesh.CalculatePath(transform.localPosition, prise.position, filtre, cheminCourant)) continue;
-                if (cheminCourant.status != NavMeshPathStatus.PathComplete) continue;
+                if (!NavMesh.SamplePosition(point, out var socket, 0.3f, filter)) continue;
+                if (Vector3.Distance(socket.position, transform.localPosition) < 0.6f) continue;
+                if (!NavMesh.CalculatePath(transform.localPosition, socket.position, filter, currentPath)) continue;
+                if (currentPath.status != NavMeshPathStatus.PathComplete) continue;
 
-                etapes = cheminCourant.corners;
-                etape = 1;
+                steps = currentPath.corners;
+                step = 1;
                 return true;
             }
-            attente = 0.5f;
+            waitTime = 0.5f;
             return false;
         }
 
-        private void Avancer(float dt)
+        private void MoveForward(float dt)
         {
-            if (etape >= etapes.Length)
+            if (step >= steps.Length)
             {
-                enPause = true;
-                attente = Random.Range(pauseMin, pauseMax);
+                paused = true;
+                waitTime = Random.Range(pauseMin, pauseMax);
                 return;
             }
 
             var position = transform.localPosition;
-            var vers = etapes[etape] - position;
-            vers.y = 0f;
-            float reste = vers.magnitude;
-            if (reste < 0.02f)
+            var toward = steps[step] - position;
+            toward.y = 0f;
+            float remaining = toward.magnitude;
+            if (remaining < 0.02f)
             {
-                etape++;
+                step++;
                 return;
             }
 
-            var direction = vers / reste;
+            var direction = toward / remaining;
             var orientation = Quaternion.LookRotation(direction, Vector3.up);
-            transform.localRotation = Quaternion.RotateTowards(transform.localRotation, orientation, vitesseRotation * dt);
+            transform.localRotation = Quaternion.RotateTowards(transform.localRotation, orientation, turnSpeed * dt);
 
             // Il tourne presque sur place avant de repartir et ralentit avant d'arriver.
             float face = Mathf.Clamp01((Vector3.Dot(transform.localRotation * Vector3.forward, direction) - 0.5f) / 0.5f);
-            float freinage = etape == etapes.Length - 1 ? Mathf.Sqrt(2f * acceleration * reste) : vitesse;
-            float visee = Mathf.Min(vitesse, freinage) * face;
-            vitesseActuelle = Mathf.MoveTowards(vitesseActuelle, visee, acceleration * dt);
-            float pas = Mathf.Min(reste, vitesseActuelle * dt);
-            position += direction * pas;
-            position.y = Mathf.Lerp(position.y, etapes[etape].y, 10f * dt);
+            float braking = step == steps.Length - 1 ? Mathf.Sqrt(2f * acceleration * remaining) : speed;
+            float aim = Mathf.Min(speed, braking) * face;
+            currentSpeed = Mathf.MoveTowards(currentSpeed, aim, acceleration * dt);
+            float stride = Mathf.Min(remaining, currentSpeed * dt);
+            position += direction * stride;
+            position.y = Mathf.Lerp(position.y, steps[step].y, 10f * dt);
             transform.localPosition = position;
         }
     }

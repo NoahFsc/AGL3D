@@ -1,25 +1,25 @@
 using UnityEditor;
 
-namespace AGL3D.Editeur
+namespace AGL3D.EditorTools
 {
     /// <summary>
     /// Limite les textures du Furniture Mega Pack à 512 px dans le build Web, à chaque import.
     /// Changer <see cref="GetVersion"/> fait réimporter les textures du pack.
     /// </summary>
-    public class TexturesPacks : AssetPostprocessor
+    public class PackTextureSettings : AssetPostprocessor
     {
-        private const string Dossier = "Assets/Furniture Mega Pack/";
-        private const int TailleMaxWeb = 512;
+        private const string Folder = "Assets/Furniture Mega Pack/";
+        private const int MaxWebSize = 512;
 
         public override uint GetVersion() => 1;
 
         private void OnPreprocessTexture()
         {
-            if (!assetPath.StartsWith(Dossier)) return;
+            if (!assetPath.StartsWith(Folder)) return;
             var importer = (TextureImporter)assetImporter;
             var web = importer.GetPlatformTextureSettings("WebGL");
             web.overridden = true;
-            web.maxTextureSize = TailleMaxWeb;
+            web.maxTextureSize = MaxWebSize;
             web.format = TextureImporterFormat.Automatic;
             importer.SetPlatformTextureSettings(web);
         }

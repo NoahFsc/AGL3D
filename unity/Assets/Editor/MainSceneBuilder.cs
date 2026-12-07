@@ -6,7 +6,7 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 using Object = UnityEngine.Object;
 
-namespace AGL3D.Editeur
+namespace AGL3D.EditorTools
 {
     /// <summary>
     /// Crée la scène principale <c>Main.unity</c>, seule scène du build, ou lui ajoute les
@@ -16,7 +16,7 @@ namespace AGL3D.Editeur
     {
         public const string ScenePath = "Assets/Scenes/Main.unity";
 
-        private const string AppartementPrefabPath = "Assets/Appartement/Appartement.prefab";
+        private const string ApartmentPrefabPath = "Assets/Apartment/Appartement.prefab";
         private const string CameraRigPrefabPath = "Assets/CameraRig/CameraRig.prefab";
 
         /// <summary>Survol, clic et son de validation.</summary>
@@ -30,7 +30,7 @@ namespace AGL3D.Editeur
 
             var scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
             bool changed = EnsurePrefab(scene, CameraRigPrefabPath);
-            changed |= EnsurePrefab(scene, AppartementPrefabPath);
+            changed |= EnsurePrefab(scene, ApartmentPrefabPath);
             UpdateInteractionPrefab();
             changed |= EnsurePrefab(scene, InteractionPrefabPath);
             if (changed) EditorSceneManager.SaveScene(scene);

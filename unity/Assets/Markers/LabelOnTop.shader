@@ -1,6 +1,6 @@
 // Shader UI des étiquettes : comme UI/Default, mais sans test de profondeur,
 // pour que les étiquettes restent visibles derrière les murs de la maquette.
-Shader "AGL3D/Etiquette par-dessus"
+Shader "AGL3D/Label on top"
 {
     Properties
     {

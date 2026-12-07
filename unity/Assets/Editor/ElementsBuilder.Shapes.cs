@@ -5,7 +5,7 @@ using UnityEngine;
 using UnityEngine.ProBuilder;
 using UnityEngine.Rendering;
 
-namespace AGL3D.Editeur
+namespace AGL3D.EditorTools
 {
     /// <summary>
     /// Formes communes aux générateurs : boîtes et cylindres ProBuilder (et l'enregistrement de
@@ -20,28 +20,28 @@ namespace AGL3D.Editeur
         private const string MegaPackDir = "Assets/Furniture Mega Pack/Prefabs";
 
         /// <summary>Instance d'un modèle du pack Low Poly Furniture (prefab imbriqué), sans collider.</summary>
-        private static Transform InstancePack(string nom, Transform parent) =>
-            InstancePrefab($"{PackDir}/{nom}.prefab", "Low Poly Furniture Pack Free", parent);
+        private static Transform InstancePack(string name, Transform parent) =>
+            InstancePrefab($"{PackDir}/{name}.prefab", "Low Poly Furniture Pack Free", parent);
 
         /// <summary>
         /// Instance d'un modèle du Furniture Mega Pack (ex. « Kitchen/Sink03 »), sans collider. Les
         /// modèles du pack regardent vers -z : par défaut, ils sont tournés de 180° pour suivre la
-        /// convention des prefabs (dos en z = 0, façade vers +z). <paramref name="lacet"/> donne une
+        /// convention des prefabs (dos en z = 0, façade vers +z). <paramref name="heading"/> donne une
         /// autre rotation, ou null pour garder celle du modèle.
         /// </summary>
-        private static Transform InstanceMega(string modele, Transform parent, float? lacet = 180f)
+        private static Transform InstanceMega(string template, Transform parent, float? heading = 180f)
         {
-            var instance = InstancePrefab($"{MegaPackDir}/{modele}.prefab", "Furniture Mega Pack - Free", parent);
-            if (lacet.HasValue) instance.localRotation = Quaternion.Euler(0f, lacet.Value, 0f);
+            var instance = InstancePrefab($"{MegaPackDir}/{template}.prefab", "Furniture Mega Pack - Free", parent);
+            if (heading.HasValue) instance.localRotation = Quaternion.Euler(0f, heading.Value, 0f);
             return instance;
         }
 
         /// <summary>Instance d'un prefab d'un pack de l'Asset Store (prefab imbriqué), sans collider.</summary>
-        private static Transform InstancePrefab(string chemin, string pack, Transform parent)
+        private static Transform InstancePrefab(string path, string pack, Transform parent)
         {
-            var source = AssetDatabase.LoadAssetAtPath<GameObject>(chemin);
+            var source = AssetDatabase.LoadAssetAtPath<GameObject>(path);
             if (source == null)
-                throw new System.IO.FileNotFoundException($"Modèle « {chemin} » introuvable : importez le pack {pack} (voir le README).");
+                throw new System.IO.FileNotFoundException($"Modèle « {path} » introuvable : importez le pack {pack} (voir le README).");
             var instance = (GameObject)PrefabUtility.InstantiatePrefab(source, parent);
             foreach (var c in instance.GetComponentsInChildren<Collider>()) Object.DestroyImmediate(c);
             return instance.transform;
@@ -50,43 +50,43 @@ namespace AGL3D.Editeur
         /* ------------------------------ Boîtes et cylindres ------------------------------ */
 
         /// <summary>Boîte entre deux coins, dans le repère de <paramref name="parent"/>.</summary>
-        private static Transform Boite(string nom, Transform parent, Vector3 min, Vector3 max, Material materiau)
+        private static Transform Box(string name, Transform parent, Vector3 min, Vector3 max, Material material)
         {
             var pb = ShapeGenerator.GenerateCube(PivotLocation.Center, max - min);
-            pb.gameObject.name = nom;
+            pb.gameObject.name = name;
             pb.transform.SetParent(parent, false);
             pb.transform.localPosition = (min + max) / 2f;
-            pb.GetComponent<MeshRenderer>().sharedMaterial = materiau;
-            var boite = pb.transform;
-            Finaliser(pb);
-            return boite;
+            pb.GetComponent<MeshRenderer>().sharedMaterial = material;
+            var box = pb.transform;
+            FinishMesh(pb);
+            return box;
         }
 
         /// <summary>
         /// Cylindre à faces plates (effet low poly) entre deux points, dans le repère de
-        /// <paramref name="parent"/>. <paramref name="cotes"/> est arrondi au nombre pair.
+        /// <paramref name="parent"/>. <paramref name="sides"/> est arrondi au nombre pair.
         /// </summary>
-        private static void Cylindre(string nom, Transform parent, Vector3 debut, Vector3 fin, float rayon, int cotes, Material materiau)
+        private static void Cylinder(string name, Transform parent, Vector3 start, Vector3 end, float radius, int sides, Material material)
         {
-            var axe = fin - debut;
-            var pb = ShapeGenerator.GenerateCylinder(PivotLocation.Center, cotes, rayon, axe.magnitude, 0, -1);
-            pb.gameObject.name = nom;
+            var axis = end - start;
+            var pb = ShapeGenerator.GenerateCylinder(PivotLocation.Center, sides, radius, axis.magnitude, 0, -1);
+            pb.gameObject.name = name;
             pb.transform.SetParent(parent, false);
-            pb.transform.localPosition = (debut + fin) / 2f;
-            pb.transform.localRotation = Quaternion.FromToRotation(Vector3.up, axe.normalized);
-            pb.GetComponent<MeshRenderer>().sharedMaterial = materiau;
-            Finaliser(pb);
+            pb.transform.localPosition = (start + end) / 2f;
+            pb.transform.localRotation = Quaternion.FromToRotation(Vector3.up, axis.normalized);
+            pb.GetComponent<MeshRenderer>().sharedMaterial = material;
+            FinishMesh(pb);
         }
 
-        /// <summary>Maillages des boîtes et cylindres construits, en attente d'enregistrement (EnregistrerMaillages).</summary>
-        private static readonly List<MeshFilter> maillagesEnAttente = new List<MeshFilter>();
+        /// <summary>Maillages des boîtes et cylindres construits, en attente d'enregistrement (SaveMeshes).</summary>
+        private static readonly List<MeshFilter> pendingMeshes = new List<MeshFilter>();
 
         /// <summary>
         /// Construit le maillage, retire les colliders (celui de la racine suffit) et vérifie les
         /// normales. Le composant ProBuilderMesh est retiré : le maillage devient un maillage Unity
         /// ordinaire, enregistré en .asset avec le prefab.
         /// </summary>
-        private static void Finaliser(ProBuilderMesh pb)
+        private static void FinishMesh(ProBuilderMesh pb)
         {
             pb.ToMesh();
             pb.Refresh();
@@ -101,131 +101,131 @@ namespace AGL3D.Editeur
             EditorMeshUtility.Optimize(pb);
             pb.preserveMeshAssetOnDestroy = true;
             Object.DestroyImmediate(pb);
-            maillagesEnAttente.Add(mf);
+            pendingMeshes.Add(mf);
         }
 
         /// <summary>
-        /// Enregistre dans <paramref name="chemin"/> (.asset) les maillages en attente des objets
-        /// sous <paramref name="racine"/>. Chaque maillage porte le chemin de son objet : quand on
+        /// Enregistre dans <paramref name="path"/> (.asset) les maillages en attente des objets
+        /// sous <paramref name="root"/>. Chaque maillage porte le chemin de son objet : quand on
         /// relance un générateur, les maillages existants sont mis à jour en place (mêmes
         /// identifiants, le prefab ne change que si la forme change) et ceux qui ne servent plus
         /// sont retirés.
         /// </summary>
-        private static void EnregistrerMaillages(string chemin, Transform racine)
+        private static void SaveMeshes(string path, Transform root)
         {
-            var nouveaux = maillagesEnAttente.FindAll(mf => mf != null && mf.transform.IsChildOf(racine));
-            maillagesEnAttente.RemoveAll(mf => mf == null || mf.transform.IsChildOf(racine));
-            var conteneur = AssetDatabase.LoadMainAssetAtPath(chemin);
-            if (nouveaux.Count == 0 && conteneur == null) return;
+            var added = pendingMeshes.FindAll(mf => mf != null && mf.transform.IsChildOf(root));
+            pendingMeshes.RemoveAll(mf => mf == null || mf.transform.IsChildOf(root));
+            var container = AssetDatabase.LoadMainAssetAtPath(path);
+            if (added.Count == 0 && container == null) return;
 
-            System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(chemin));
-            if (conteneur == null)
+            System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(path));
+            if (container == null)
             {
                 // Objet principal vide : les maillages sont des sous-objets, nommés par leur chemin.
-                conteneur = new Mesh { name = System.IO.Path.GetFileNameWithoutExtension(chemin) };
-                AssetDatabase.CreateAsset(conteneur, chemin);
+                container = new Mesh { name = System.IO.Path.GetFileNameWithoutExtension(path) };
+                AssetDatabase.CreateAsset(container, path);
             }
-            var existants = new Dictionary<string, Mesh>();
-            foreach (var o in AssetDatabase.LoadAllAssetRepresentationsAtPath(chemin))
-                if (o is Mesh m) existants[m.name] = m;
+            var existingByName = new Dictionary<string, Mesh>();
+            foreach (var o in AssetDatabase.LoadAllAssetRepresentationsAtPath(path))
+                if (o is Mesh m) existingByName[m.name] = m;
 
-            var noms = new HashSet<string>();
-            foreach (var mf in nouveaux)
+            var names = new HashSet<string>();
+            foreach (var mf in added)
             {
-                var nom = CheminRelatif(mf.transform, racine);
-                for (int i = 2; !noms.Add(nom); i++) nom = $"{CheminRelatif(mf.transform, racine)} ({i})";
-                var maillage = mf.sharedMesh;
-                maillage.name = nom;
-                if (existants.TryGetValue(nom, out var ancien))
+                var name = RelativePath(mf.transform, root);
+                for (int i = 2; !names.Add(name); i++) name = $"{RelativePath(mf.transform, root)} ({i})";
+                var mesh = mf.sharedMesh;
+                mesh.name = name;
+                if (existingByName.TryGetValue(name, out var old))
                 {
-                    EditorUtility.CopySerialized(maillage, ancien);
-                    ancien.name = nom;
-                    Object.DestroyImmediate(maillage);
-                    mf.sharedMesh = ancien;
-                    existants.Remove(nom);
+                    EditorUtility.CopySerialized(mesh, old);
+                    old.name = name;
+                    Object.DestroyImmediate(mesh);
+                    mf.sharedMesh = old;
+                    existingByName.Remove(name);
                 }
-                else AssetDatabase.AddObjectToAsset(maillage, conteneur);
+                else AssetDatabase.AddObjectToAsset(mesh, container);
             }
-            foreach (var reste in existants.Values)
+            foreach (var remaining in existingByName.Values)
             {
-                AssetDatabase.RemoveObjectFromAsset(reste);
-                Object.DestroyImmediate(reste);
+                AssetDatabase.RemoveObjectFromAsset(remaining);
+                Object.DestroyImmediate(remaining);
             }
-            EditorUtility.SetDirty(conteneur);
+            EditorUtility.SetDirty(container);
         }
 
-        private static string CheminRelatif(Transform objet, Transform racine)
+        private static string RelativePath(Transform item, Transform root)
         {
-            var chemin = objet.name;
-            for (var t = objet.parent; t != null && t != racine; t = t.parent) chemin = t.name + "/" + chemin;
-            return chemin;
+            var path = item.name;
+            for (var t = item.parent; t != null && t != root; t = t.parent) path = t.name + "/" + path;
+            return path;
         }
 
         /* ------------------------------ Lames et carreaux ------------------------------ */
 
         /// <summary>
         /// Pose de lames ou de carreaux sur un rectangle, en coordonnées (u, v) : les rangées, de
-        /// largeur <see cref="rangee"/>, se suivent en v de v0 à v1 ; dans chaque rangée, les pièces
+        /// largeur <see cref="row"/>, se suivent en v de v0 à v1 ; dans chaque rangée, les pièces
         /// se suivent en u de u0 à u1, coupées au bord.
         /// </summary>
-        private struct Calepinage
+        private struct TileLayout
         {
             public float u0, u1, v0, v1;
             /// <summary>Largeur d'une rangée.</summary>
-            public float rangee;
+            public float row;
             /// <summary>Retrait de chaque bord d'une pièce : la moitié du joint.</summary>
             public float joint;
             /// <summary>Longueurs successives des pièces, reprises en boucle.</summary>
-            public float[] longueurs;
+            public float[] lengths;
             /// <summary>Fin de la première pièce de la rangée r, qui commence en u (décale les joints d'une rangée à l'autre).</summary>
-            public System.Func<float, int, float> premiere;
+            public System.Func<float, int, float> first;
             /// <summary>La rangée r reprend les longueurs à partir de la pièce r × decalage.</summary>
-            public int decalage;
-            /// <summary>Teinte de la pièce i de la rangée r : (r × pasTeinte + i) modulo le nombre de teintes.</summary>
-            public int pasTeinte;
+            public int offset;
+            /// <summary>Teinte de la pièce i de la rangée r : (r × paletteStep + i) modulo le nombre de teintes.</summary>
+            public int paletteStep;
         }
 
         /// <summary>Pièces du calepinage : (u0, u1, v0, v1), joints retirés, et numéro de teinte.</summary>
-        private static List<(float u0, float u1, float v0, float v1, int teinte)> Calepiner(Calepinage c, int teintes)
+        private static List<(float u0, float u1, float v0, float v1, int palette)> LayTiles(TileLayout c, int palettes)
         {
-            var pieces = new List<(float, float, float, float, int)>();
+            var rooms = new List<(float, float, float, float, int)>();
             int r = 0;
-            for (float v = c.v0; v < c.v1 - 0.01f; v += c.rangee, r++)
+            for (float v = c.v0; v < c.v1 - 0.01f; v += c.row, r++)
             {
-                float v1 = Mathf.Min(v + c.rangee, c.v1);
+                float v1 = Mathf.Min(v + c.row, c.v1);
                 float u = c.u0;
-                int i = r * c.decalage;
-                float fin = c.premiere(u, r);
+                int i = r * c.offset;
+                float end = c.first(u, r);
                 while (u < c.u1 - 0.01f)
                 {
-                    fin = Mathf.Min(fin, c.u1);
-                    pieces.Add((u + c.joint, fin - c.joint, v + c.joint, v1 - c.joint, (r * c.pasTeinte + i) % teintes));
-                    u = fin;
+                    end = Mathf.Min(end, c.u1);
+                    rooms.Add((u + c.joint, end - c.joint, v + c.joint, v1 - c.joint, (r * c.paletteStep + i) % palettes));
+                    u = end;
                     i++;
-                    fin = u + c.longueurs[i % c.longueurs.Length];
+                    end = u + c.lengths[i % c.lengths.Length];
                 }
             }
-            return pieces;
+            return rooms;
         }
 
         /// <summary>
         /// Surface de lames ou de carreaux en un seul objet, enregistrée dans
-        /// Assets/Elements/dossier/nom.asset, une teinte par matériau. <paramref name="boite"/> place
+        /// Assets/Elements/dossier/nom.asset, une teinte par matériau. <paramref name="box"/> place
         /// chaque pièce (u0, u1, v0, v1) en volume : coins min et max dans le repère du parent.
         /// </summary>
-        private static void Surface(string nom, Transform parent, string dossier, Calepinage c, Material[] teintes,
-            System.Func<float, float, float, float, (Vector3, Vector3)> boite)
+        private static void Surface(string name, Transform parent, string folder, TileLayout c, Material[] palettes,
+            System.Func<float, float, float, float, (Vector3, Vector3)> box)
         {
-            var boites = new List<(Vector3, Vector3, int)>();
-            foreach (var (u0, u1, v0, v1, teinte) in Calepiner(c, teintes.Length))
+            var boxes = new List<(Vector3, Vector3, int)>();
+            foreach (var (u0, u1, v0, v1, palette) in LayTiles(c, palettes.Length))
             {
-                var (min, max) = boite(u0, u1, v0, v1);
-                boites.Add((min, max, teinte));
+                var (min, max) = box(u0, u1, v0, v1);
+                boxes.Add((min, max, palette));
             }
-            var surface = new GameObject(nom);
+            var surface = new GameObject(name);
             surface.transform.SetParent(parent, false);
-            surface.AddComponent<MeshFilter>().sharedMesh = Lames(dossier, nom, boites, teintes.Length);
-            surface.AddComponent<MeshRenderer>().sharedMaterials = teintes;
+            surface.AddComponent<MeshFilter>().sharedMesh = Planks(folder, name, boxes, palettes.Length);
+            surface.AddComponent<MeshRenderer>().sharedMaterials = palettes;
         }
 
         /// <summary>
@@ -233,44 +233,44 @@ namespace AGL3D.Editeur
         /// enregistré dans Assets/Elements/dossier/nom.asset. Sert aux surfaces faites de
         /// nombreuses pièces, comme le parquet, pour ne pas multiplier les objets.
         /// </summary>
-        private static Mesh Lames(string dossier, string nom, List<(Vector3 min, Vector3 max, int teinte)> boites, int teintes)
+        private static Mesh Planks(string folder, string name, List<(Vector3 min, Vector3 max, int palette)> boxes, int palettes)
         {
-            var sommets = new List<Vector3>();
-            var parTeinte = new List<int>[teintes];
-            for (int i = 0; i < teintes; i++) parTeinte[i] = new List<int>();
+            var vertices = new List<Vector3>();
+            var byPalette = new List<int>[palettes];
+            for (int i = 0; i < palettes; i++) byPalette[i] = new List<int>();
 
-            void Face(List<int> tris, Vector3 a, Vector3 b, Vector3 c, Vector3 d, Vector3 normale)
+            void Face(List<int> triangles, Vector3 a, Vector3 b, Vector3 c, Vector3 d, Vector3 normal)
             {
-                if (Vector3.Dot(Vector3.Cross(b - a, c - a), normale) < 0f) { (b, d) = (d, b); }
-                int s0 = sommets.Count;
-                sommets.Add(a); sommets.Add(b); sommets.Add(c); sommets.Add(d);
-                tris.Add(s0); tris.Add(s0 + 1); tris.Add(s0 + 2);
-                tris.Add(s0); tris.Add(s0 + 2); tris.Add(s0 + 3);
+                if (Vector3.Dot(Vector3.Cross(b - a, c - a), normal) < 0f) { (b, d) = (d, b); }
+                int s0 = vertices.Count;
+                vertices.Add(a); vertices.Add(b); vertices.Add(c); vertices.Add(d);
+                triangles.Add(s0); triangles.Add(s0 + 1); triangles.Add(s0 + 2);
+                triangles.Add(s0); triangles.Add(s0 + 2); triangles.Add(s0 + 3);
             }
 
-            foreach (var (min, max, teinte) in boites)
+            foreach (var (min, max, palette) in boxes)
             {
-                var tris = parTeinte[teinte];
-                Face(tris, new Vector3(min.x, max.y, min.z), new Vector3(min.x, max.y, max.z), new Vector3(max.x, max.y, max.z), new Vector3(max.x, max.y, min.z), Vector3.up);
-                Face(tris, new Vector3(min.x, min.y, min.z), new Vector3(max.x, min.y, min.z), new Vector3(max.x, max.y, min.z), new Vector3(min.x, max.y, min.z), Vector3.back);
-                Face(tris, new Vector3(min.x, min.y, max.z), new Vector3(min.x, max.y, max.z), new Vector3(max.x, max.y, max.z), new Vector3(max.x, min.y, max.z), Vector3.forward);
-                Face(tris, new Vector3(min.x, min.y, min.z), new Vector3(min.x, max.y, min.z), new Vector3(min.x, max.y, max.z), new Vector3(min.x, min.y, max.z), Vector3.left);
-                Face(tris, new Vector3(max.x, min.y, min.z), new Vector3(max.x, min.y, max.z), new Vector3(max.x, max.y, max.z), new Vector3(max.x, max.y, min.z), Vector3.right);
+                var triangles = byPalette[palette];
+                Face(triangles, new Vector3(min.x, max.y, min.z), new Vector3(min.x, max.y, max.z), new Vector3(max.x, max.y, max.z), new Vector3(max.x, max.y, min.z), Vector3.up);
+                Face(triangles, new Vector3(min.x, min.y, min.z), new Vector3(max.x, min.y, min.z), new Vector3(max.x, max.y, min.z), new Vector3(min.x, max.y, min.z), Vector3.back);
+                Face(triangles, new Vector3(min.x, min.y, max.z), new Vector3(min.x, max.y, max.z), new Vector3(max.x, max.y, max.z), new Vector3(max.x, min.y, max.z), Vector3.forward);
+                Face(triangles, new Vector3(min.x, min.y, min.z), new Vector3(min.x, max.y, min.z), new Vector3(min.x, max.y, max.z), new Vector3(min.x, min.y, max.z), Vector3.left);
+                Face(triangles, new Vector3(max.x, min.y, min.z), new Vector3(max.x, min.y, max.z), new Vector3(max.x, max.y, max.z), new Vector3(max.x, max.y, min.z), Vector3.right);
             }
 
-            System.IO.Directory.CreateDirectory($"{Dir}/{dossier}");
-            var path = $"{Dir}/{dossier}/{nom}.asset";
+            System.IO.Directory.CreateDirectory($"{Dir}/{folder}");
+            var path = $"{Dir}/{folder}/{name}.asset";
             var mesh = AssetDatabase.LoadAssetAtPath<Mesh>(path);
             if (mesh == null)
             {
-                mesh = new Mesh { name = nom };
+                mesh = new Mesh { name = name };
                 AssetDatabase.CreateAsset(mesh, path);
             }
             mesh.Clear();
-            mesh.indexFormat = sommets.Count > 65000 ? IndexFormat.UInt32 : IndexFormat.UInt16;
-            mesh.SetVertices(sommets);
-            mesh.subMeshCount = teintes;
-            for (int i = 0; i < teintes; i++) mesh.SetTriangles(parTeinte[i], i);
+            mesh.indexFormat = vertices.Count > 65000 ? IndexFormat.UInt32 : IndexFormat.UInt16;
+            mesh.SetVertices(vertices);
+            mesh.subMeshCount = palettes;
+            for (int i = 0; i < palettes; i++) mesh.SetTriangles(byPalette[i], i);
             mesh.RecalculateNormals();
             mesh.RecalculateBounds();
             EditorUtility.SetDirty(mesh);
@@ -279,18 +279,18 @@ namespace AGL3D.Editeur
 
         /* ---------------------------------- Matériaux ---------------------------------- */
 
-        private static Material Materiau(string nom, Color couleur, float lisse = 0.15f)
+        private static Material MakeMaterial(string name, Color color, float smoothed = 0.15f)
         {
             System.IO.Directory.CreateDirectory(MatDir);
-            var path = $"{MatDir}/{nom}.mat";
+            var path = $"{MatDir}/{name}.mat";
             var m = AssetDatabase.LoadAssetAtPath<Material>(path);
             if (m == null)
             {
                 m = new Material(GraphicsSettings.currentRenderPipeline.defaultMaterial.shader);
                 AssetDatabase.CreateAsset(m, path);
             }
-            m.SetColor("_BaseColor", couleur);
-            m.SetFloat("_Smoothness", lisse);
+            m.SetColor("_BaseColor", color);
+            m.SetFloat("_Smoothness", smoothed);
             EditorUtility.SetDirty(m);
             return m;
         }

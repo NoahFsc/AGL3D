@@ -69,7 +69,7 @@ namespace AGL3D.Bridge
     }
 
     [Serializable]
-    public class ControleLapinPayload
+    public class RabbitControlPayload
     {
         /// <summary>Vrai : le lapin se pilote au clavier et la caméra le suit.</summary>
         public bool actif;

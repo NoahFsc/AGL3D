@@ -43,12 +43,13 @@ unity/Assets/
 │   ├── Bridge/        Échange de messages avec la page, clé des éléments
 │   ├── Camera/        Orbite, vues des pièces, déplacement vers un élément
 │   ├── Interaction/   Survol, clic, son de validation
-│   ├── Reperes/       Étiquettes colorées, passage au rouge
-│   └── Maquette/      Rotation de l'accueil, lapin
-├── Editor/            Générateurs des pièces, des repères et de la scène
-├── Appartement/       Prefab de la maquette
+│   ├── Markers/       Étiquettes colorées, passage au rouge des éléments dégradés
+│   ├── Apartment/     Rotation de la maquette sur l'accueil
+│   └── Rabbit/        Balade et pilotage du lapin
+├── Editor/            Générateurs des pièces, des repères et de la scène, import des packs
+├── Apartment/         Prefab de la maquette
 ├── Elements/          Prefabs des éléments à inspecter
-├── CameraRig/, Interaction/, Lapin/, Reperes/
+├── CameraRig/, Interaction/, Markers/, Rabbit/
 ├── Plugins/WebGL/     Envoi des messages vers la page
 └── Scenes/Main.unity  Seule scène du build
 
@@ -65,11 +66,16 @@ Chaque objet cliquable porte un `InspectableElement` avec une clé stable, par e
 `salon.mur-ouest`, que reprend le fichier
 [`appart-demo.json`](web/public/data/appart-demo/appart-demo.json).
 
+Le code Unity est en anglais. Les clés des éléments, les noms des objets de la scène et le
+contrat de messages gardent le vocabulaire métier en français, comme l'application Vue.
+
 Certains meubles viennent de deux packs gratuits de l'Asset Store dont la licence
 interdit la publication :
 [Low Poly Furniture Pack Free](https://assetstore.unity.com/packages/package/389770) et
-[Furniture Mega Pack - Free](https://assetstore.unity.com/packages/package/330002). Ils
-sont à importer dans Unity avant d'ouvrir la scène.
+[Furniture Mega Pack - Free](https://assetstore.unity.com/packages/package/330002). Une fois
+ajoutés à son compte et téléchargés dans le Package Manager (Download, sans Import), le menu
+**AGL3D > Importer les packs de l'Asset Store** n'en extrait que les fichiers utilisés par
+le projet, environ 100 sur 1 600. Unity le propose aussi à l'ouverture s'ils manquent.
 
 ## Lancer en local
 

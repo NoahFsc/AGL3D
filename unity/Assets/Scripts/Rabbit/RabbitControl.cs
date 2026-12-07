@@ -8,51 +8,51 @@ namespace AGL3D
     /// lui. À la fin, le lapin reprend sa balade.
     /// </summary>
     [DisallowMultipleComponent]
-    [RequireComponent(typeof(LapinBalade))]
-    public class LapinPilotage : MonoBehaviour
+    [RequireComponent(typeof(RabbitWander))]
+    public class RabbitControl : MonoBehaviour
     {
         [Tooltip("Distance de la caméra au point visé pendant le pilotage.")]
         [SerializeField] private float distance = 1.3f;
         [Tooltip("Inclinaison de la caméra, en degrés : faible pour voir ce que voit le lapin.")]
-        [SerializeField] private float inclinaison = 30f;
+        [SerializeField] private float tilt = 30f;
         [Tooltip("Hauteur du point visé au-dessus du sol, vers la tête du lapin.")]
-        [SerializeField] private float hauteurVisee = 0.35f;
+        [SerializeField] private float aimHeight = 0.35f;
         [Tooltip("Le point visé est devant le lapin, pour voir où il va.")]
-        [SerializeField] private float avanceVisee = 0.5f;
+        [SerializeField] private float aimAhead = 0.5f;
 
-        private LapinBalade balade;
+        private RabbitWander wander;
         private CameraOrbit orbit;
         private WebBridge bridge;
 
         private void Awake()
         {
-            balade = GetComponent<LapinBalade>();
+            wander = GetComponent<RabbitWander>();
         }
 
         private void Start()
         {
             orbit = FindAnyObjectByType<CameraOrbit>();
             bridge = WebBridge.Instance;
-            if (bridge != null) bridge.ControleLapinReceived += OnControle;
+            if (bridge != null) bridge.RabbitControlReceived += OnRabbitControl;
         }
 
         private void OnDestroy()
         {
-            if (bridge != null) bridge.ControleLapinReceived -= OnControle;
+            if (bridge != null) bridge.RabbitControlReceived -= OnRabbitControl;
         }
 
-        private void OnControle(ControleLapinPayload payload)
+        private void OnRabbitControl(RabbitControlPayload payload)
         {
-            Controler(payload.actif);
+            SetControl(payload.actif);
         }
 
         /// <summary>Prend ou rend le contrôle du lapin.</summary>
-        public void Controler(bool actif)
+        public void SetControl(bool active)
         {
-            balade.Piloter(actif);
+            wander.SetDriven(active);
             if (orbit == null) return;
-            if (actif) orbit.Suivre(transform, distance, inclinaison, hauteurVisee, avanceVisee);
-            else orbit.ArreterSuivi();
+            if (active) orbit.Follow(transform, distance, tilt, aimHeight, aimAhead);
+            else orbit.StopFollowing();
         }
     }
 }

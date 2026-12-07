@@ -7,7 +7,7 @@ namespace AGL3D
     /// <summary>
     /// Caméra en orbite autour de l'appartement : clic droit pour tourner, molette pour zoomer.
     /// Elle reste au-dessus des murs (<see cref="CameraObstacle"/>). <see cref="MoveTo"/> l'amène
-    /// vers une autre vue, <see cref="Suivre"/> la place derrière un objet qui se déplace.
+    /// vers une autre vue, <see cref="Follow"/> la place derrière un objet qui se déplace.
     /// </summary>
     [RequireComponent(typeof(Camera))]
     public class CameraOrbit : MonoBehaviour
@@ -49,12 +49,12 @@ namespace AGL3D
         private float fromYaw, toYaw, fromPitch, toPitch, fromDistance, toDistance;
         private Action onArrived;
 
-        // Objet suivi (Suivre) : la cible et l'orientation viennent de lui à chaque image.
-        private Transform suivi;
-        private float suiviHauteur, suiviAvance;
+        // Objet suivi (Follow) : la cible et l'orientation viennent de lui à chaque image.
+        private Transform followed;
+        private float followHeight, followAhead;
         private readonly RaycastHit[] hits = new RaycastHit[16];
-        private const float RayonSuivi = 0.08f;
-        private const float DistanceMinSuivi = 0.6f;
+        private const float FollowRadius = 0.08f;
+        private const float MinFollowDistance = 0.6f;
 
         /// <summary>Orientation horizontale visée, en degrés.</summary>
         public float Yaw => yaw;
@@ -65,7 +65,7 @@ namespace AGL3D
         /// </summary>
         public void MoveTo(Vector3 newTarget, float newDistance, float newYaw, float newPitch, float duration, Action arrived = null)
         {
-            suivi = null;
+            followed = null;
             fromTarget = target;
             fromYaw = currentYaw;
             fromPitch = currentPitch;
@@ -81,24 +81,24 @@ namespace AGL3D
         }
 
         /// <summary>
-        /// Place la caméra derrière <paramref name="cible"/>, visant <paramref name="hauteur"/>
-        /// au-dessus et <paramref name="avance"/> devant. La molette reste active.
+        /// Place la caméra derrière <paramref name="subject"/>, visant <paramref name="height"/>
+        /// au-dessus et <paramref name="ahead"/> devant. La molette reste active.
         /// </summary>
-        public void Suivre(Transform cible, float distanceSuivi, float inclinaison, float hauteur, float avance)
+        public void Follow(Transform subject, float followDistance, float tilt, float height, float ahead)
         {
             moving = false;
             onArrived = null;
-            suivi = cible;
-            suiviHauteur = hauteur;
-            suiviAvance = avance;
-            distance = Mathf.Clamp(distanceSuivi, DistanceMinSuivi, maxDistance);
-            pitch = Mathf.Clamp(inclinaison, minPitch, maxPitch);
+            followed = subject;
+            followHeight = height;
+            followAhead = ahead;
+            distance = Mathf.Clamp(followDistance, MinFollowDistance, maxDistance);
+            pitch = Mathf.Clamp(tilt, minPitch, maxPitch);
         }
 
         /// <summary>Arrête le suivi : la caméra reste où elle est, en orbite libre.</summary>
-        public void ArreterSuivi()
+        public void StopFollowing()
         {
-            suivi = null;
+            followed = null;
             distance = Mathf.Max(distance, minDistance);
         }
 
@@ -117,7 +117,7 @@ namespace AGL3D
             var mouse = Mouse.current;
             if (mouse == null || moving) return;
 
-            if (mouse.rightButton.isPressed && suivi == null)
+            if (mouse.rightButton.isPressed && followed == null)
             {
                 var delta = mouse.delta.ReadValue();
                 yaw += delta.x * rotateSpeed;
@@ -128,10 +128,10 @@ namespace AGL3D
             if (!Mathf.Approximately(scroll, 0f) && IsPointerInside(mouse))
             {
                 float notches = Mathf.Clamp(scroll, -1f, 1f);
-                float plusPres = suivi != null ? DistanceMinSuivi : minDistance;
-                distance = Mathf.Clamp(distance * (1f - notches * zoomStep), plusPres, maxDistance);
+                float closer = followed != null ? MinFollowDistance : minDistance;
+                distance = Mathf.Clamp(distance * (1f - notches * zoomStep), closer, maxDistance);
                 // En se rapprochant, la caméra se redresse pour rester au-dessus des murs.
-                if (suivi == null) pitch = Mathf.Max(pitch, MinPitchFor(distance, target));
+                if (followed == null) pitch = Mathf.Max(pitch, MinPitchFor(distance, target));
             }
         }
 
@@ -142,10 +142,10 @@ namespace AGL3D
                 Move();
                 return;
             }
-            if (suivi != null)
+            if (followed != null)
             {
-                target = suivi.position + Vector3.up * suiviHauteur + suivi.forward * suiviAvance;
-                yaw = suivi.eulerAngles.y;
+                target = followed.position + Vector3.up * followHeight + followed.forward * followAhead;
+                yaw = followed.eulerAngles.y;
             }
             float t = smoothTime <= 0f ? 1f : 1f - Mathf.Exp(-Time.unscaledDeltaTime / smoothTime);
             currentYaw = Mathf.LerpAngle(currentYaw, yaw, t);
@@ -176,29 +176,29 @@ namespace AGL3D
         private void Apply()
         {
             // En orbite, la caméra reste au-dessus des murs ; en suivi, elle se rapproche si un mur la cache.
-            float effectivePitch = suivi != null ? currentPitch : Mathf.Max(currentPitch, MinPitchFor(currentDistance, target));
+            float effectivePitch = followed != null ? currentPitch : Mathf.Max(currentPitch, MinPitchFor(currentDistance, target));
             var rotation = Quaternion.Euler(effectivePitch, currentYaw, 0f);
-            var arriere = rotation * Vector3.back;
-            float d = suivi != null ? DistanceAvantMur(arriere, currentDistance) : currentDistance;
-            transform.SetPositionAndRotation(target + arriere * d, rotation);
+            var behind = rotation * Vector3.back;
+            float d = followed != null ? DistanceToWall(behind, currentDistance) : currentDistance;
+            transform.SetPositionAndRotation(target + behind * d, rotation);
         }
 
         /// <summary>Distance jusqu'au premier <see cref="CameraObstacle"/> derrière la cible.</summary>
-        private float DistanceAvantMur(Vector3 direction, float dist)
+        private float DistanceToWall(Vector3 direction, float dist)
         {
-            int count = Physics.SphereCastNonAlloc(target, RayonSuivi, direction, hits, dist,
+            int count = Physics.SphereCastNonAlloc(target, FollowRadius, direction, hits, dist,
                 Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
-            float plusProche = dist;
+            float nearest = dist;
             for (int i = 0; i < count; i++)
             {
                 // Distance nulle : la sphère part déjà d'un mur.
-                if (hits[i].distance > 0f && hits[i].distance < plusProche
+                if (hits[i].distance > 0f && hits[i].distance < nearest
                     && hits[i].collider.GetComponentInParent<CameraObstacle>() != null)
                 {
-                    plusProche = hits[i].distance;
+                    nearest = hits[i].distance;
                 }
             }
-            return plusProche;
+            return nearest;
         }
 
         /// <summary>
