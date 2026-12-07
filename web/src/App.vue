@@ -282,6 +282,20 @@ function basculerLapin() {
   viewer.value?.focus()
 }
 
+/** Touches du pilotage qui feraient aussi défiler la page. */
+const TOUCHES_DEFILEMENT = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' '])
+
+/** Pendant le pilotage, les flèches et Espace pilotent le lapin sans faire défiler la page. */
+function bloquerDefilement(event: KeyboardEvent) {
+  if (!lapinPilote.value || !TOUCHES_DEFILEMENT.has(event.key)) return
+  const cible = event.target as HTMLElement | null
+  if (cible?.closest('input, textarea, select, [contenteditable="true"]')) return
+  event.preventDefault()
+}
+
+onMounted(() => window.addEventListener('keydown', bloquerDefilement))
+onBeforeUnmount(() => window.removeEventListener('keydown', bloquerDefilement))
+
 /** Rend la main sur le lapin sans bouger la caméra. */
 function arreterPilotage() {
   if (!lapinPilote.value) return
