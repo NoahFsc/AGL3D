@@ -6,6 +6,8 @@ import type { Piece } from '@/types/edl'
 const props = defineProps<{
   pieces: Piece[]
   courante: CibleCamera | null
+  /** Pendant le pilotage du lapin, aucune pièce n'est mise en avant. */
+  aucune?: boolean
 }>()
 
 const emit = defineEmits<{ focus: [room: CibleCamera] }>()
@@ -16,7 +18,7 @@ const boutons = computed<{ key: CibleCamera; label: string }[]>(() => [
 ])
 
 function estCourante(key: CibleCamera): boolean {
-  return key === (props.courante ?? 'overview')
+  return !props.aucune && key === (props.courante ?? 'overview')
 }
 </script>
 
@@ -34,6 +36,7 @@ function estCourante(key: CibleCamera): boolean {
       >
         {{ bouton.label }}
       </button>
+      <slot />
     </nav>
   </div>
 </template>

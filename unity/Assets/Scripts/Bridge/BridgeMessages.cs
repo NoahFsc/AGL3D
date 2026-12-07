@@ -69,6 +69,13 @@ namespace AGL3D.Bridge
         public string key;
     }
 
+    [Serializable]
+    public class ControleLapinPayload
+    {
+        /// <summary>Vrai : le lapin se pilote au clavier et la caméra le suit.</summary>
+        public bool actif;
+    }
+
     /* ----------------------------- Unity -> Vue ----------------------------- */
 
     [Serializable]
