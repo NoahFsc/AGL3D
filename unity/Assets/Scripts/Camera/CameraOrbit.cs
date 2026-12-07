@@ -41,6 +41,8 @@ namespace AGL3D
 
         private float currentYaw, currentPitch, currentDistance;
         private float? wallTop;
+        /// <summary>Zoom arrière maximal réglé dans l'inspecteur, gardé pour un petit logement.</summary>
+        private float baseMaxDistance;
 
         // Déplacement en cours vers une autre vue (MoveTo).
         private bool moving;
@@ -102,8 +104,20 @@ namespace AGL3D
             distance = Mathf.Max(distance, minDistance);
         }
 
+        /// <summary>
+        /// À appeler quand les murs changent (logement construit, retour à la démo) : relit leur
+        /// sommet et permet de reculer jusqu'à <paramref name="neededDistance"/> si besoin.
+        /// </summary>
+        public void RefreshScene(float neededDistance)
+        {
+            wallTop = null;
+            maxDistance = Mathf.Max(baseMaxDistance, neededDistance);
+            distance = Mathf.Clamp(distance, minDistance, maxDistance);
+        }
+
         private void Awake()
         {
+            baseMaxDistance = maxDistance;
             pitch = Mathf.Clamp(pitch, minPitch, maxPitch);
             distance = Mathf.Clamp(distance, minDistance, maxDistance);
             currentYaw = yaw;

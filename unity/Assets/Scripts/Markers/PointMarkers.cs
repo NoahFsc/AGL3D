@@ -113,7 +113,7 @@ namespace AGL3D
                 marker.gameObject.SetActive(InRoom(point.key));
                 number++;
                 string label = string.IsNullOrEmpty(point.label) ? point.key : point.label;
-                marker.Show(number, label, point.etat, KindOf(point.key), isNew ? delay : 0f);
+                marker.Show(number, label, point.etat, KindOf(element), isNew ? delay : 0f);
                 if (isNew) delay += appearanceOffset;
                 notes.Add(point.key);
             }
@@ -195,9 +195,18 @@ namespace AGL3D
             return zone;
         }
 
-        /// <summary>Les compteurs se reconnaissent à leur clé (salon.compteur-eau, salon.compteur-electricite).</summary>
-        private static PointMarker.Kind KindOf(string key)
+        /// <summary>
+        /// Les compteurs d'un logement construit se reconnaissent à la catégorie de leur type au
+        /// catalogue, ceux de la démo à leur clé (salon.compteur-eau, salon.compteur-electricite).
+        /// </summary>
+        private static PointMarker.Kind KindOf(InspectableElement element)
         {
+            if (element.TryGetComponent(out PlanObject planObject))
+            {
+                if (!planObject.IsMeter) return PointMarker.Kind.Element;
+                return planObject.Unit == "kWh" ? PointMarker.Kind.ElectricityMeter : PointMarker.Kind.WaterMeter;
+            }
+            string key = element.Key;
             if (key.EndsWith(".compteur-eau")) return PointMarker.Kind.WaterMeter;
             if (key.EndsWith(".compteur-electricite")) return PointMarker.Kind.ElectricityMeter;
             return PointMarker.Kind.Element;

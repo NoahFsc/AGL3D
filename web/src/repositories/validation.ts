@@ -1,7 +1,7 @@
 /** Vérifie la forme du fichier `<dossier>.json` et des constats lus dans le navigateur. */
-import { ETATS, type Dossier, type Edl } from '@/types/edl'
+import { CATEGORIES, ETATS, type Dossier, type Edl } from '@/types/edl'
 
-const CATEGORIES = ['mur', 'sol', 'ouvrant', 'equipement', 'compteur', 'rangement']
+const ROTATIONS = [0, 90, 180, 270]
 const KEBAB = /^[a-z0-9]+(-[a-z0-9]+)*$/
 const CLE_ELEMENT = /^([a-z0-9]+(?:-[a-z0-9]+)*)\.[a-z0-9]+(-[a-z0-9]+)*$/
 const DATE_ISO = /^\d{4}-\d{2}-\d{2}$/
@@ -72,8 +72,8 @@ export function validerDossier(data: unknown, source: string): Dossier {
   const v = new Verif()
   if (!v.objet(data, 'racine')) throw new DonneesInvalides(source, v.problemes)
 
-  if (data.schemaVersion !== 2) {
-    v.ajouter('schemaVersion', `2 attendu, ${JSON.stringify(data.schemaVersion)} trouvé`)
+  if (data.schemaVersion !== 2 && data.schemaVersion !== 3) {
+    v.ajouter('schemaVersion', `2 ou 3 attendu, ${JSON.stringify(data.schemaVersion)} trouvé`)
   }
 
   const logement = data.logement
@@ -125,9 +125,68 @@ export function validerDossier(data: unknown, source: string): Dossier {
   }
 
   if (v.objet(data.demo, 'demo')) verifierEdls(v, data.demo.edls, 'demo.edls', elements)
+  if (data.plan !== undefined) verifierPlan(v, data.plan)
 
   if (v.problemes.length > 0) throw new DonneesInvalides(source, v.problemes)
   return data as unknown as Dossier
+}
+
+/** Plan d'un logement construit : pièces sans chevauchement de clé, objets rattachés. */
+function verifierPlan(v: Verif, plan: unknown): void {
+  if (!v.objet(plan, 'plan')) return
+  const pieces = new Set<string>()
+  if (v.tableau(plan.pieces, 'plan.pieces')) {
+    plan.pieces.forEach((p, i) => {
+      const chemin = `plan.pieces[${i}]`
+      if (!v.objet(p, chemin)) return
+      if (v.texte(p.key, `${chemin}.key`)) {
+        if (!KEBAB.test(p.key) || p.key === 'overview') {
+          v.ajouter(`${chemin}.key`, `"${p.key}" n'est pas une clé de pièce valide`)
+        }
+        if (pieces.has(p.key)) v.ajouter(`${chemin}.key`, `"${p.key}" en double`)
+        pieces.add(p.key)
+      }
+      v.texte(p.label, `${chemin}.label`)
+      v.nombre(p.x, `${chemin}.x`)
+      v.nombre(p.z, `${chemin}.z`)
+      if (v.nombre(p.largeur, `${chemin}.largeur`) && p.largeur <= 0) {
+        v.ajouter(`${chemin}.largeur`, 'nombre positif attendu')
+      }
+      if (v.nombre(p.profondeur, `${chemin}.profondeur`) && p.profondeur <= 0) {
+        v.ajouter(`${chemin}.profondeur`, 'nombre positif attendu')
+      }
+      // Revêtements : absents des plans enregistrés avant leur ajout, ils valent le défaut.
+      for (const champ of ['revetementSol', 'revetementMurs'] as const) {
+        if (p[champ] === undefined) p[champ] = ''
+        else v.texte(p[champ], `${chemin}.${champ}`, false)
+      }
+    })
+  }
+  if (!v.tableau(plan.objets, 'plan.objets')) return
+  const objets = new Set<string>()
+  plan.objets.forEach((o, i) => {
+    const chemin = `plan.objets[${i}]`
+    if (!v.objet(o, chemin)) return
+    if (v.texte(o.key, `${chemin}.key`)) {
+      const format = CLE_ELEMENT.exec(o.key)
+      if (!format) {
+        v.ajouter(`${chemin}.key`, `"${o.key}" ne suit pas <piece>.<objet> en kebab-case`)
+      } else if (!pieces.has(format[1] ?? '')) {
+        v.ajouter(`${chemin}.key`, `pièce "${format[1]}" absente de plan.pieces`)
+      }
+      if (objets.has(o.key)) v.ajouter(`${chemin}.key`, `"${o.key}" en double`)
+      objets.add(o.key)
+    }
+    v.texte(o.type, `${chemin}.type`)
+    v.texte(o.label, `${chemin}.label`)
+    v.parmi(o.categorie, CATEGORIES, `${chemin}.categorie`)
+    if (o.unite !== undefined) v.texte(o.unite, `${chemin}.unite`)
+    v.nombre(o.x, `${chemin}.x`)
+    v.nombre(o.z, `${chemin}.z`)
+    if (v.nombre(o.rotation, `${chemin}.rotation`) && !ROTATIONS.includes(o.rotation)) {
+      v.ajouter(`${chemin}.rotation`, `${o.rotation} au lieu de 0, 90, 180 ou 270`)
+    }
+  })
 }
 
 /**

@@ -1607,6 +1607,9 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::AGL3D.PointMarkers
   template: {fileID: 8198339860699713744, guid: daa62721ce97f46c8ade0e11b4652bc7, type: 3}
+  gap: 4
+  margin: 6
+  appearanceOffset: 0.06
 --- !u!4 &1404564147
 Transform:
   m_ObjectHideFlags: 0
@@ -1801,6 +1804,76 @@ Mesh:
       - serializedVersion: 1
         m_IndexStart: 0
         m_IndexCount: 0
+--- !u!1 &1591204270
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1591204273}
+  - component: {fileID: 1591204272}
+  - component: {fileID: 1591204271}
+  m_Layer: 0
+  m_Name: Constructeur
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &1591204271
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1591204270}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0cb6b73b3e72b4a0da327d0510872a11, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::AGL3D.PlacementTool
+  grid: 0.1
+  dragThreshold: 6
+  validColor: {r: 0.2, g: 0.78, b: 0.35, a: 0.55}
+  invalidColor: {r: 0.9, g: 0.22, b: 0.2, a: 0.55}
+--- !u!114 &1591204272
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1591204270}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3a37725f9270c4fe6997fef94b78e39d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::AGL3D.PlanBuilder
+  catalog: {fileID: 11400000, guid: 27dd4ed23f63d45828da7837245360e4, type: 2}
+  demo: {fileID: 1608600500}
+  turntable: {fileID: 24343484}
+  floorMaterial: {fileID: 2100000, guid: 863594738971a408e82eff225a86e409, type: 2}
+  wallMaterial: {fileID: 2100000, guid: fd5d2d43892e840ad8d8c1ac52d4fd92, type: 2}
+  capMaterial: {fileID: 2100000, guid: 21bf9cc8c6b2140bea0c1813a5f2173a, type: 2}
+  roomPitch: 60
+  overviewPitch: 52
+  minViewDistance: 3
+--- !u!4 &1591204273
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1591204270}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &1608600499
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -1954,6 +2027,11 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 555e08a5a41c5462a976a535f0c5d062, type: 3}
+--- !u!1 &1608600500 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 8652066183091861183, guid: 555e08a5a41c5462a976a535f0c5d062, type: 3}
+  m_PrefabInstance: {fileID: 1608600499}
+  m_PrefabAsset: {fileID: 0}
 --- !u!43 &1833926305
 Mesh:
   m_ObjectHideFlags: 0
@@ -2813,3 +2891,4 @@ SceneRoots:
   - {fileID: 1608600499}
   - {fileID: 24343485}
   - {fileID: 1404564147}
+  - {fileID: 1591204273}

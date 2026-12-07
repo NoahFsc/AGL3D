@@ -7,7 +7,8 @@ namespace AGL3D
     /// <summary>
     /// Clic sur un élément : il reste en surbrillance et Unity envoie <c>pointSelected</c>. Clic
     /// dans le vide : <c>deselected</c>. Les messages <c>select</c> et <c>init</c> de la page
-    /// mettent la sélection à jour. Un clic qui a glissé ne compte pas.
+    /// mettent la sélection à jour. Un clic qui a glissé ne compte pas, ni un clic pendant la
+    /// pose d'un objet (<see cref="PlacementTool"/>).
     /// </summary>
     [DisallowMultipleComponent]
     [RequireComponent(typeof(HoverHighlighter))]
@@ -51,6 +52,12 @@ namespace AGL3D
         {
             var mouse = Mouse.current;
             if (mouse == null) return;
+            // Pendant la pose, le clic appartient à PlacementTool.
+            if (PlacementTool.IsPlacing)
+            {
+                pressing = false;
+                return;
+            }
 
             var button = mouse.leftButton;
             if (button.wasPressedThisFrame)

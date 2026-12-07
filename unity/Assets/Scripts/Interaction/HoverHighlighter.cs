@@ -71,8 +71,8 @@ namespace AGL3D
         private InspectableElement FindHovered()
         {
             var mouse = Mouse.current;
-            // Pas de survol pendant la rotation de la caméra au clic droit.
-            if (mouse == null || mouse.rightButton.isPressed) return null;
+            // Pas de survol pendant la rotation de la caméra au clic droit, ni pendant la pose d'un objet.
+            if (mouse == null || mouse.rightButton.isPressed || PlacementTool.IsPlacing) return null;
             return Raycast();
         }
 

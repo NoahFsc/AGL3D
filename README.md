@@ -45,10 +45,12 @@ unity/Assets/
 │   ├── Interaction/   Survol, clic, son de validation
 │   ├── Markers/       Étiquettes colorées, passage au rouge des éléments dégradés
 │   ├── Apartment/     Rotation de la maquette sur l'accueil
+│   ├── Plan/          Constructeur : logement construit, catalogue, pose des objets
 │   └── Rabbit/        Balade et pilotage du lapin
 ├── Editor/            Générateurs des pièces, des repères et de la scène, import des packs
 ├── Apartment/         Prefab de la maquette
 ├── Elements/          Prefabs des éléments à inspecter
+├── Plan/              Catalogue du constructeur et matériaux des pièces construites
 ├── CameraRig/, Interaction/, Markers/, Rabbit/
 ├── Plugins/WebGL/     Envoi des messages vers la page
 └── Scenes/Main.unity  Seule scène du build

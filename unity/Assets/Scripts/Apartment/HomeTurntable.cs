@@ -30,6 +30,8 @@ namespace AGL3D
         private float returnStartAngle;
         private float returnTime;
 
+        private bool started;
+
         private void Start()
         {
             if (model == null)
@@ -38,9 +40,8 @@ namespace AGL3D
                 enabled = false;
                 return;
             }
-            startPosition = model.position;
-            startRotation = model.rotation;
-            pivot = ModelCenter();
+            CaptureModel();
+            started = true;
 
             bridge = WebBridge.Instance;
             if (bridge == null) return;
@@ -58,6 +59,31 @@ namespace AGL3D
         }
 
         private void OnInitReceived(InitPayload payload) => SetMode(payload.mode);
+
+        /// <summary>
+        /// Change de maquette (démo ou logement construit) ou relit la même après un changement
+        /// de contenu. L'ancienne revient en place ; la rotation d'accueil continue sur la nouvelle.
+        /// </summary>
+        public void SetModel(Transform newModel)
+        {
+            if (started && model != null)
+            {
+                angle = 0f;
+                returning = false;
+                ApplyState();
+            }
+            model = newModel;
+            if (!started || model == null) return;
+            CaptureModel();
+            enabled = true;
+        }
+
+        private void CaptureModel()
+        {
+            startPosition = model.position;
+            startRotation = model.rotation;
+            pivot = ModelCenter();
+        }
 
         private void OnFocusRoom(FocusRoomPayload payload) => ResetPose();
 
@@ -124,6 +150,7 @@ namespace AGL3D
         /// <summary>Tourne la maquette de <see cref="angle"/> autour de l'axe vertical de son centre.</summary>
         private void ApplyState()
         {
+            if (model == null) return;
             Quaternion rotation = Quaternion.AngleAxis(angle, Vector3.up);
             model.SetPositionAndRotation(
                 pivot + rotation * (startPosition - pivot),

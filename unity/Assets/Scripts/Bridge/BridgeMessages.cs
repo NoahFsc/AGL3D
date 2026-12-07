@@ -26,7 +26,7 @@ namespace AGL3D.Bridge
     public class InitPayload
     {
         public string dossierId;
-        /// <summary>"accueil" | "entree" | "sortie" | "comparer"</summary>
+        /// <summary>"accueil" | "entree" | "sortie" | "comparer" | "construction"</summary>
         public string mode;
     }
 
@@ -75,12 +75,125 @@ namespace AGL3D.Bridge
         public bool actif;
     }
 
+    /// <summary>Pièce du plan d'un logement construit (docs/constructeur.md), en mètres.</summary>
+    [Serializable]
+    public class PlanPiece
+    {
+        public string key;
+        public string label;
+        /// <summary>Coin sud-ouest de l'emprise : x vers l'est, z vers le nord.</summary>
+        public float x;
+        public float z;
+        /// <summary>Le long de x.</summary>
+        public float largeur;
+        /// <summary>Le long de z.</summary>
+        public float profondeur;
+        /// <summary>Id d'un revêtement de sol ; vide ou inconnu : revêtement par défaut.</summary>
+        public string revetementSol;
+        /// <summary>Id d'un revêtement de murs (faces intérieures) ; vide ou inconnu : défaut.</summary>
+        public string revetementMurs;
+    }
+
+    /// <summary>Objet du catalogue posé dans le plan.</summary>
+    [Serializable]
+    public class PlanObjet
+    {
+        /// <summary>"&lt;pieceKey&gt;.&lt;suffixe&gt;".</summary>
+        public string key;
+        /// <summary>Id du catalogue, ex. "lit".</summary>
+        public string type;
+        public string label;
+        public string categorie;
+        public string unite;
+        /// <summary>Point d'ancrage : centre de l'emprise au sol, ou point du mur pour un objet mural.</summary>
+        public float x;
+        public float z;
+        /// <summary>Degrés autour de y : 0, 90, 180 ou 270.</summary>
+        public float rotation;
+    }
+
+    [Serializable]
+    public class LoadPlanPayload
+    {
+        /// <summary>Vrai : affiche l'appartement de démo et ignore le reste.</summary>
+        public bool demo;
+        public PlanPiece[] pieces;
+        public PlanObjet[] objets;
+    }
+
+    [Serializable]
+    public class StartPlacingPayload
+    {
+        /// <summary>Id du catalogue de l'objet à poser.</summary>
+        public string type;
+        /// <summary>Vide pour un nouvel objet, sinon clé de l'objet déplacé.</summary>
+        public string key;
+    }
+
+    /// <summary>Annule la pose en cours. Reçu comme <c>{}</c>.</summary>
+    [Serializable]
+    public class StopPlacingPayload
+    {
+    }
+
     /* ----------------------------- Unity -> Vue ----------------------------- */
+
+    /// <summary>Entrée du catalogue des objets à poser, envoyée dans ready.</summary>
+    [Serializable]
+    public class CatalogueItem
+    {
+        public string id;
+        public string label;
+        public string categorie;
+        /// <summary>Vide sauf pour les compteurs.</summary>
+        public string unite;
+        /// <summary>Vrai : l'objet se pose dos à un mur.</summary>
+        public bool mural;
+    }
+
+    /// <summary>Revêtement de sol ou de murs proposé pour une pièce, envoyé dans ready.</summary>
+    [Serializable]
+    public class RevetementItem
+    {
+        public string id;
+        public string label;
+        /// <summary>"sol" | "murs"</summary>
+        public string cible;
+    }
 
     [Serializable]
     public class ReadyPayload
     {
         public string[] keys;
+        public CatalogueItem[] catalogue;
+        public RevetementItem[] revetements;
+    }
+
+    /// <summary>Clés des éléments présents après un loadPlan.</summary>
+    [Serializable]
+    public class PlanLoadedPayload
+    {
+        public string[] keys;
+    }
+
+    /// <summary>Objet posé par un clic pendant la pose.</summary>
+    [Serializable]
+    public class PlacedPayload
+    {
+        /// <summary>Celle de startPlacing : vide pour un nouvel objet.</summary>
+        public string key;
+        public string type;
+        /// <summary>Pièce qui contient le point d'ancrage.</summary>
+        public string room;
+        public float x;
+        public float z;
+        public float rotation;
+    }
+
+    /// <summary>Échap pendant la pose. Sérialisé en <c>{}</c>.</summary>
+    [Serializable]
+    public class PlacingCancelledPayload
+    {
     }
 
     [Serializable]

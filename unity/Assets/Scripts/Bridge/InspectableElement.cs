@@ -30,6 +30,12 @@ namespace AGL3D.Bridge
         /// <summary>Éléments actifs dans la scène.</summary>
         public static IReadOnlyList<InspectableElement> All => Registry;
 
+        /// <summary>Donne sa clé à un élément créé à l'exécution (constructeur d'appartement).</summary>
+        public void SetKey(string value)
+        {
+            key = value;
+        }
+
         public static InspectableElement Find(string elementKey)
         {
             return Registry.Find(e => e.key == elementKey);

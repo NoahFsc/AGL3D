@@ -79,7 +79,8 @@ namespace AGL3D
                 if (point == null || !point.degrade || string.IsNullOrEmpty(point.key)) continue;
                 damagedKeys.Add(point.key);
 
-                if (!overlays.TryGetValue(point.key, out var overlay))
+                // Un élément reconstruit (logement construit) a perdu son ancien voile.
+                if (!overlays.TryGetValue(point.key, out var overlay) || overlay.Renderers.TrueForAll(r => r == null))
                 {
                     var element = InspectableElement.Find(point.key);
                     if (element == null || material == null) continue;

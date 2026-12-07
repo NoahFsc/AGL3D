@@ -1,9 +1,10 @@
 <script setup lang="ts">
 /**
  * Boutons Entrée, Sortie et Comparer posés sur la 3D, et message d'aide après un clic sur
- * Entrée ou Sortie. Sortie et Comparer attendent que l'entrée soit faite.
+ * Entrée ou Sortie. Sortie et Comparer attendent que l'entrée soit faite. Un logement
+ * construit ajoute Construire ; sans pièce, seul Construire est actif.
  */
-import { onBeforeUnmount, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import IconeLucide from '@/components/IconeLucide.vue'
 import type { ModeAffichage } from '@/types/bridge'
 
@@ -14,27 +15,48 @@ const props = defineProps<{
   entreeFaite: boolean
   /** Une fiche ouverte masque le message d'aide. */
   ficheOuverte: boolean
+  /** Logement construit : ajoute le mode Construire. */
+  construction?: boolean
+  /** Logement sans élément : seul Construire est actif. */
+  vide?: boolean
 }>()
 
 const emit = defineEmits<{ choisir: [mode: ModeChoisi] }>()
 
-const BOUTONS: { mode: ModeChoisi; label: string; apresEntree: boolean }[] = [
+interface Bouton {
+  mode: ModeChoisi
+  label: string
+  apresEntree: boolean
+}
+
+const BOUTONS: Bouton[] = [
   { mode: 'entree', label: 'Entrée', apresEntree: false },
   { mode: 'sortie', label: 'Sortie', apresEntree: true },
   { mode: 'comparer', label: 'Comparer', apresEntree: true },
 ]
+
+const CONSTRUIRE: Bouton = { mode: 'construction', label: 'Construire', apresEntree: false }
+
+const boutons = computed(() => (props.construction ? [CONSTRUIRE, ...BOUTONS] : BOUTONS))
 
 const DUREE_AIDE = 6000
 
 const aideVisible = ref(false)
 let minuterie: ReturnType<typeof setTimeout> | undefined
 
-function desactive(bouton: (typeof BOUTONS)[number]): boolean {
+function desactive(bouton: Bouton): boolean {
+  if (bouton.mode === 'construction') return false
+  if (props.vide) return true
   return bouton.apresEntree && !props.entreeFaite
 }
 
+function raison(bouton: Bouton): string {
+  if (!desactive(bouton)) return ''
+  return props.vide ? "Tracez d'abord une pièce" : "Faites d'abord l'état des lieux d'entrée"
+}
+
 /** Seul le mode en cours est rempli : sur l'accueil, aucun bouton ne l'est. */
-function classeBouton(bouton: (typeof BOUTONS)[number]): string {
+function classeBouton(bouton: Bouton): string {
   if (desactive(bouton)) return 'cursor-not-allowed border-neutrals-50 bg-white text-neutrals-100'
   return props.mode === bouton.mode
     ? 'cursor-pointer border-primary-300 bg-primary-300 text-white'
@@ -49,13 +71,17 @@ function masquerAide() {
 function choisir(mode: ModeChoisi) {
   emit('choisir', mode)
   masquerAide()
-  if (mode === 'comparer') return
+  if (mode === 'comparer' || mode === 'construction') return
   aideVisible.value = true
   minuterie = setTimeout(masquerAide, DUREE_AIDE)
 }
 
 watch(
-  () => props.mode === 'comparer' || props.mode === 'accueil' || props.ficheOuverte,
+  () =>
+    props.mode === 'comparer' ||
+    props.mode === 'accueil' ||
+    props.mode === 'construction' ||
+    props.ficheOuverte,
   (masquer) => {
     if (masquer) masquerAide()
   },
@@ -71,14 +97,14 @@ onBeforeUnmount(() => clearTimeout(minuterie))
       aria-label="Choix de l'état des lieux"
     >
       <button
-        v-for="bouton in BOUTONS"
+        v-for="bouton in boutons"
         :key="bouton.mode"
         type="button"
         class="inline-flex h-9 items-center justify-center rounded-sm border-2 px-4 whitespace-nowrap shadow-raised focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-300 max-md:h-12 max-md:flex-1 max-md:px-3"
         :class="classeBouton(bouton)"
         :aria-pressed="mode === bouton.mode"
         :disabled="desactive(bouton)"
-        :title="desactive(bouton) ? 'Faites d\'abord l\'état des lieux d\'entrée' : ''"
+        :title="raison(bouton)"
         @click="choisir(bouton.mode)"
       >
         {{ bouton.label }}
