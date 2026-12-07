@@ -339,7 +339,7 @@ namespace AGL3D.LotA.Editor
 
         /// <summary>
         /// Coin télé contre le mur sud, à l'ouest de la porte d'entrée, face au canapé ; table
-        /// basse ronde devant le canapé ; fauteuil côté fenêtre, tourné vers la table ; lampadaire
+        /// basse ronde au centre du tapis ; fauteuil côté fenêtre, tourné vers la table ; lampadaire
         /// à l'est du canapé et plante devant la fenêtre. Décor : pas de clé.
         /// </summary>
         private static void MobilierSalon(GameObject appartement)
@@ -349,7 +349,7 @@ namespace AGL3D.LotA.Editor
             const float jeu = 0.02f;   // espace entre un meuble et la peinture du mur
             float xPorte = Limites(t, t.Find("Murs/Mur_Sud_Ouest")).max.x;
 
-            // Canapé placé par Canape : la table basse et le fauteuil s'alignent sur lui.
+            // Canapé placé par Canape : sans tapis, la table basse s'aligne sur lui.
             var canapeT = t.Find("Decor/Canape");
             var canape = canapeT != null
                 ? LimitesLocales(canapeT, t)
@@ -372,16 +372,21 @@ namespace AGL3D.LotA.Editor
             float xTele = Mathf.Max(piece.xMin + 0.4f + 0.7f, (piece.xMin + xPorte) / 2f);
             PlacerDecor(appartement, "Salon_Television", tele, new Vector3(xTele, 0f, piece.zMin + jeu), Quaternion.identity);
 
-            // Table basse ronde (Mega Pack) sur le tapis, devant le canapé.
+            // Table basse ronde (Mega Pack) au centre du tapis, devant le canapé.
             var tableBasse = Decor("Salon/TableBasse", root =>
             {
                 var m = InstanceMega("Tables/Table36", root);
                 Ajuster(m, root, largeur: 0.75f, hauteur: 0.4f, profondeur: 0.75f);
             });
             const float rayonTable = 0.375f;
-            float zTable = canape.min.z - 0.45f - rayonTable;
+            // Le tapis (posé par SolSalon) donne le centre ; sans lui, la table se place devant le canapé.
+            var tapisT = t.Find("Elements/salon/salon.sol/Tapis");
+            var centreTable = tapisT != null
+                ? LimitesLocales(tapisT, t).center
+                : new Vector3(canape.center.x, 0f, canape.min.z - 0.45f - rayonTable);
+            float zTable = centreTable.z;
             // Ajuster pose le dos en z = 0 : l'origine est au bord nord de la table.
-            PlacerDecor(appartement, "Salon_TableBasse", tableBasse, new Vector3(canape.center.x, 0f, zTable + rayonTable), Quaternion.Euler(0f, 180f, 0f));
+            PlacerDecor(appartement, "Salon_TableBasse", tableBasse, new Vector3(centreTable.x, 0f, zTable + rayonTable), Quaternion.Euler(0f, 180f, 0f));
 
             // Fauteuil gris (Mega Pack) côté fenêtre, tourné vers la table basse (+x).
             var fauteuil = Decor("Salon/Fauteuil", root =>
