@@ -6,7 +6,7 @@ namespace AGL3D.Editeur
 {
     /// <summary>
     /// Générateurs du salon : porte d'entrée, compteurs d'eau et d'électricité, mur ouest, sol
-    /// (parquet et tapis), et décor (canapé, fenêtre).
+    /// (parquet et tapis), et décor (canapé, fenêtre, coin télé, fauteuil, lampadaire, plante).
     /// </summary>
     public static partial class ElementsBuilder
     {
@@ -23,6 +23,8 @@ namespace AGL3D.Editeur
             // Après le sol : le canapé se cale sur le tapis.
             Canape(appartement);
             Fenetre(appartement);
+            // La table basse et le fauteuil se placent par rapport au canapé.
+            MobilierSalon(appartement);
         }
 
         [MenuItem("AGL3D/Appartement/Salon/Porte d'entrée")] public static void PorteEntree() => Modifier(PorteEntree);
@@ -32,6 +34,7 @@ namespace AGL3D.Editeur
         [MenuItem("AGL3D/Appartement/Salon/Sol")] public static void SolSalon() => Modifier(SolSalon);
         [MenuItem("AGL3D/Appartement/Salon/Canapé")] public static void Canape() => Modifier(Canape);
         [MenuItem("AGL3D/Appartement/Salon/Fenêtre")] public static void Fenetre() => Modifier(Fenetre);
+        [MenuItem("AGL3D/Appartement/Salon/Mobilier")] public static void MobilierSalon() => Modifier(MobilierSalon);
 
         /* ------------------------------ Porte d'entrée ------------------------------ */
 
@@ -331,6 +334,83 @@ namespace AGL3D.Editeur
             });
             // Dos au mur nord : l'assise regarde vers le sud (-z de l'appartement).
             PlacerDecor(appartement, "Canape", canape, new Vector3(xCentre, 0f, zMur - 0.02f), Quaternion.Euler(0f, 180f, 0f));
+        }
+
+        /// <summary>
+        /// Coin télé face au canapé, table basse devant lui, fauteuil côté fenêtre, lampadaire et
+        /// plante dans les coins nord. Décor : pas de clé.
+        /// </summary>
+        private static void MobilierSalon(GameObject appartement)
+        {
+            var t = appartement.transform;
+            var piece = PieceSalon(t);
+            const float jeu = 0.02f;   // espace entre un meuble et la peinture du mur
+            float xPorte = Limites(t, t.Find("Murs/Mur_Sud_Ouest")).max.x;
+
+            var canapeT = t.Find("Decor/Canape");
+            var canape = canapeT != null
+                ? LimitesLocales(canapeT, t)
+                : new Bounds(new Vector3(-1.8f, 0.35f, 2.1f), new Vector3(2.07f, 0.7f, 0.68f));
+
+            // Meuble télé bas et écran plat, sous la coupe des murs.
+            var tele = Decor("Salon/Television", root =>
+            {
+                var meuble = InstanceMega("Tables/Table34", root);
+                Ajuster(meuble, root, largeur: 1.4f, hauteur: 0.42f, profondeur: 0.4f);
+                float dessus = LimitesLocales(meuble, root).max.y;
+                var ecran = InstancePack("SM_Props_1", root);
+                MettreALargeur(ecran, root, 1.1f);
+                Centrer(ecran, root);
+                var le = LimitesLocales(ecran, root);
+                ecran.localPosition += new Vector3(0f, dessus, 0.15f - le.center.z);
+            });
+            // Centré entre le mur ouest et la porte, sans toucher les compteurs du mur ouest.
+            float xTele = Mathf.Max(piece.xMin + 0.4f + 0.7f, (piece.xMin + xPorte) / 2f);
+            PlacerDecor(appartement, "Salon_Television", tele, new Vector3(xTele, 0f, piece.zMin + jeu), Quaternion.identity);
+
+            // Table basse ronde (Mega Pack) sur le tapis, devant le canapé.
+            var tableBasse = Decor("Salon/TableBasse", root =>
+            {
+                var m = InstanceMega("Tables/Table36", root);
+                Ajuster(m, root, largeur: 0.75f, hauteur: 0.4f, profondeur: 0.75f);
+            });
+            const float rayonTable = 0.375f;
+            float zTable = canape.min.z - 0.45f - rayonTable;
+            // L'origine de la table est son bord nord.
+            PlacerDecor(appartement, "Salon_TableBasse", tableBasse, new Vector3(canape.center.x, 0f, zTable + rayonTable), Quaternion.Euler(0f, 180f, 0f));
+
+            // Fauteuil gris (Mega Pack) côté fenêtre, tourné vers la table basse (+x).
+            var fauteuil = Decor("Salon/Fauteuil", root =>
+            {
+                var m = InstanceMega("Chairs/Chair15", root);
+                MettreALargeur(m, root, 0.8f);
+                Poser(m, root);
+            });
+            PlacerDecor(appartement, "Salon_Fauteuil", fauteuil, new Vector3(piece.xMin + 0.12f, 0f, zTable), Quaternion.Euler(0f, 90f, 0f));
+
+            // Lampadaire (Low Poly Furniture) dans le coin nord-est, à droite du canapé.
+            var lampadaire = Decor("Salon/Lampadaire", root =>
+            {
+                var m = InstancePack("SM_lamp_21", root);
+                MettreAHauteur(m, root, 1.1f);
+                Centrer(m, root);
+            });
+            float xLampe = Mathf.Min(canape.max.x + 0.3f, piece.xMax - 0.25f);
+            PlacerDecor(appartement, "Salon_Lampadaire", lampadaire, new Vector3(xLampe, 0f, piece.zMax - 0.25f), Quaternion.identity);
+
+            // Plante en pot (Low Poly Furniture) dans le coin nord-ouest, devant la fenêtre.
+            var plante = Decor("Salon/Plante", root =>
+            {
+                var pot = InstancePack("SM_Pots_of_plant_9", root);
+                MettreALargeur(pot, root, 0.32f);
+                Centrer(pot, root);
+                float bord = LimitesLocales(pot, root).max.y;
+                var feuilles = InstancePack("SM_Flower_3", root);
+                MettreALargeur(feuilles, root, 0.5f);
+                Centrer(feuilles, root);
+                feuilles.localPosition += new Vector3(0f, bord - 0.04f, 0f);
+            });
+            PlacerDecor(appartement, "Salon_Plante", plante, new Vector3(piece.xMin + 0.3f, 0f, piece.zMax - 0.3f), Quaternion.identity);
         }
 
         /// <summary>

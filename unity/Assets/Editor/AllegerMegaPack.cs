@@ -20,6 +20,9 @@ namespace AGL3D.Editeur
         public static readonly string[] ModelesUtilises =
         {
             "Sofas/Sofa17",            // salon : canapé
+            "Tables/Table34",          // salon : meuble télé
+            "Tables/Table36",          // salon : table basse
+            "Chairs/Chair15",          // salon : fauteuil
             "Beds/Bed02",              // chambre : lit
             "Drawers/Drawer06",        // chambre : tables de chevet
             "Kitchen/CabinetA_Sink",   // cuisine : meuble évier
