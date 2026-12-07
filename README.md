@@ -86,3 +86,8 @@ Le build WebGL (Unity 6000.6.4f1, profil Web) se fait dans `web/public/unity/`, 
 ```bash
 cd web && npm install && npm run dev
 ```
+
+`npm run dev` lance ensemble le serveur de persistance (Node et SQLite, base
+`web/data/agl3d.db`, port 5174 ou `AGL3D_API_PORT`) et Vite, qui lui transmet `/api`.
+`npm run server` lance le serveur seul, `npm run db:reset` vide la base. Sans serveur, la
+page enregistre les données dans le navigateur.

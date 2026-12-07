@@ -199,11 +199,29 @@ pièce, rouge ailleurs. Le survol et la sélection des éléments sont coupés p
 
 - `Dossier` passe en `schemaVersion: 3` avec un champ optionnel `plan`. Un dossier sans `plan`
   est la maquette de démo. Le fichier `appart-demo.json` reste valide (2 ou 3 acceptés).
-- Les logements construits sont dans le navigateur : `agl3d:logements` (liste des ids) et
-  `agl3d:dossier:<id>` (le dossier complet). `pieces` et `elements` sont recalculés depuis le
-  plan à chaque enregistrement, pour que le reste de l'application ne change pas.
-- Les constats restent sous `agl3d:edls:<id>`. Supprimer un objet ne supprime pas ses
-  constats : ils sont simplement ignorés.
+- `pieces` et `elements` sont recalculés depuis le plan à chaque enregistrement, et le
+  dossier est vérifié avant d'être écrit, pour que le reste de l'application ne change pas.
+- Supprimer un objet ne supprime pas ses constats : ils sont simplement ignorés.
+
+## Persistance
+
+Les données vont d'abord au **serveur** (`web/server`, Node et SQLite intégré `node:sqlite`,
+base `web/data/agl3d.db`, non versionnée). Au chargement, la page interroge
+`GET /api/health` ; si le serveur ne répond pas, elle se rabat sur le **navigateur**
+(`localStorage`) et l'en-tête affiche « Hors connexion · enregistré sur cet appareil ».
+Le dossier de démo reste dans tous les cas le fichier statique `appart-demo.json`.
+
+| Données             | Serveur (table)               | Navigateur (clé)                              |
+| ------------------- | ----------------------------- | --------------------------------------------- |
+| Logements construits | `logements(id, dossier JSON)` | `agl3d:logements` (ids) et `agl3d:dossier:<id>` |
+| Constats            | `edls(logement_id, edls JSON)` | `agl3d:edls:<id>`                            |
+
+API sous `/api` : `GET /health`, `GET|POST /logements`, `GET|PUT|DELETE /logements/<id>`,
+`GET|PUT|DELETE /edls/<id>` (démo comprise) et `POST /reset`, qui vide tout. Le serveur
+contrôle la forme générale (ids en kebab-case, objets JSON) ; la vérification détaillée est
+faite par la page avant l'envoi. Le bouton « Réinitialiser les données » appelle `resetAll`
+sur le stockage actif. Le dernier logement ouvert reste mémorisé dans le navigateur
+(`agl3d:logement-courant`).
 
 ## Parcours
 
@@ -217,7 +235,11 @@ pièce, rouge ailleurs. Le survol et la sélection des éléments sont coupés p
    déplacer, supprimer. La touche R pivote l'objet sélectionné d'un quart de tour (objets
    libres seulement), sauf quand le focus est dans un champ.
    Sur le plan 2D, une pièce sélectionnée se déplace en la glissant (ses objets suivent) et se
-   redimensionne avec des poignées sur ses bords et ses coins ; l'aperçu passe au rouge si la
-   nouvelle emprise chevauche une autre pièce ou fait moins de 1,5 m, et rien n'est appliqué.
+   redimensionne avec des poignées sur ses bords et ses coins. Au redimensionnement, les objets
+   muraux suivent leur mur (d'après leur rotation) et les objets libres restent en place ;
+   l'aperçu passe au rouge si la nouvelle emprise chevauche une autre pièce, fait moins de
+   1,5 m ou si un objet dépasserait de l'intérieur de la pièce, et rien n'est appliqué. Pour
+   ce contrôle, chaque article du catalogue envoyé dans `ready` porte son emprise sans
+   rotation : `xMin`, `xMax`, `zMin`, `zMax`, relatives au point d'ancrage.
 4. Ensuite Entrée, Sortie et Comparer fonctionnent comme sur la démo. Pas de lapin ni de jeu
    de démo sur un logement construit.

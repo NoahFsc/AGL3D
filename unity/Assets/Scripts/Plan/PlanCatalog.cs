@@ -90,13 +90,21 @@ namespace AGL3D
         /// <summary>Contenu du champ catalogue de ready.</summary>
         public CatalogueItem[] ToMessage()
         {
-            return entries.Where(e => e.prefab != null).Select(e => new CatalogueItem
+            return entries.Where(e => e.prefab != null).Select(e =>
             {
-                id = e.id,
-                label = e.label,
-                categorie = e.category,
-                unite = e.unit ?? string.Empty,
-                mural = e.wallMounted,
+                var limits = PlanModels.LimitsOf(e);
+                return new CatalogueItem
+                {
+                    id = e.id,
+                    label = e.label,
+                    categorie = e.category,
+                    unite = e.unit ?? string.Empty,
+                    mural = e.wallMounted,
+                    xMin = limits.min.x,
+                    xMax = limits.max.x,
+                    zMin = limits.min.z,
+                    zMax = limits.max.z,
+                };
             }).ToArray();
         }
 

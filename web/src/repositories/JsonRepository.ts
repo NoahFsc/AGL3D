@@ -1,5 +1,11 @@
 import type { Constat, Dossier, Edl, Logement, TypeEdl } from '@/types/edl'
-import { cleUnique, elementsDuPlan, slugifier, surfacePlan } from '@/utils/plan'
+import {
+  ajouterConstat,
+  completerDossier,
+  DossiersStatiques,
+  dossierVide,
+  idNouveauLogement,
+} from './communs'
 import type { EdlRepository } from './EdlRepository'
 import { validerDossier, validerEdls } from './validation'
 
@@ -8,8 +14,6 @@ const STORAGE_PREFIX = 'agl3d:edls:'
 const CLE_LOGEMENTS = 'agl3d:logements'
 /** Dossier complet d'un logement construit. */
 const PREFIXE_DOSSIER = 'agl3d:dossier:'
-/** Ids pris par les dossiers statiques, à ne pas réutiliser. */
-const IDS_STATIQUES = ['appart-demo']
 
 /**
  * Implémentation sans serveur.
@@ -20,25 +24,20 @@ const IDS_STATIQUES = ['appart-demo']
  * Tout est vérifié à la lecture (`validation.ts`).
  */
 export class JsonRepository implements EdlRepository {
-  private readonly cache = new Map<string, Promise<Dossier>>()
+  private readonly statiques: DossiersStatiques
   /** Copie en mémoire, utilisée si le navigateur refuse le `localStorage`. */
   private readonly memory = new Map<string, string>()
 
   constructor(
-    private readonly baseUrl = `${import.meta.env.BASE_URL}data`,
+    baseUrl?: string,
     private readonly storage: Storage | null = safeLocalStorage(),
-  ) {}
+  ) {
+    this.statiques = new DossiersStatiques(baseUrl)
+  }
 
   async getDossier(dossierId: string): Promise<Dossier> {
     if (this.idsLogements().includes(dossierId)) return this.lireLogement(dossierId)
-    let pending = this.cache.get(dossierId)
-    if (!pending) {
-      pending = this.fetchDossier(dossierId)
-      // On ne garde pas en cache un échec, pour permettre un nouvel essai.
-      pending.catch(() => this.cache.delete(dossierId))
-      this.cache.set(dossierId, pending)
-    }
-    return pending
+    return this.statiques.get(dossierId)
   }
 
   async listEdls(dossierId: string): Promise<Edl[]> {
@@ -47,12 +46,7 @@ export class JsonRepository implements EdlRepository {
 
   async saveConstat(dossierId: string, type: TypeEdl, constat: Constat): Promise<Edl> {
     const edls = this.read(dossierId)
-    let edl = edls.find((e) => e.type === type)
-    if (!edl) {
-      edl = { type, date: new Date().toISOString().slice(0, 10), constats: [] }
-      edls.push(edl)
-    }
-    edl.constats = [...edl.constats.filter((c) => c.elementKey !== constat.elementKey), constat]
+    const edl = ajouterConstat(edls, type, constat)
     this.write(dossierId, edls)
     return edl
   }
@@ -84,15 +78,8 @@ export class JsonRepository implements EdlRepository {
 
   async createLogement(libelle: string, adresse: string): Promise<Dossier> {
     const ids = this.idsLogements()
-    const id = cleUnique(slugifier(libelle) || 'logement', [...IDS_STATIQUES, ...ids])
-    const dossier: Dossier = {
-      schemaVersion: 3,
-      logement: { id, libelle, adresse, surfaceM2: 0, meuble: false },
-      pieces: [],
-      elements: [],
-      demo: { edls: [] },
-      plan: { pieces: [], objets: [] },
-    }
+    const id = idNouveauLogement(libelle, ids)
+    const dossier = dossierVide(id, libelle, adresse)
     // Un ancien logement du même id a pu laisser des constats.
     this.supprimer(STORAGE_PREFIX + id)
     const enregistre = await this.saveLogement(dossier)
@@ -101,22 +88,8 @@ export class JsonRepository implements EdlRepository {
   }
 
   async saveLogement(dossier: Dossier): Promise<Dossier> {
-    // Copie JSON : le dossier reçu peut être un proxy réactif, que structuredClone refuse.
-    const copie = JSON.parse(JSON.stringify(dossier)) as Dossier
-    const plan = copie.plan ?? { pieces: [], objets: [] }
-    const { pieces, elements } = elementsDuPlan(plan)
-    const surface = Math.round(surfacePlan(plan) * 100) / 100
-    const complet: Dossier = {
-      ...copie,
-      schemaVersion: 3,
-      logement: { ...copie.logement, surfaceM2: surface },
-      pieces,
-      elements,
-      plan,
-    }
-    // Vérifie avant d'écrire, pour ne jamais enregistrer un dossier illisible.
-    validerDossier(complet, `logement "${dossier.logement.id}"`)
-    this.ecrire(PREFIXE_DOSSIER + dossier.logement.id, JSON.stringify(complet))
+    const complet = completerDossier(dossier)
+    this.ecrire(PREFIXE_DOSSIER + complet.logement.id, JSON.stringify(complet))
     return complet
   }
 
@@ -125,6 +98,28 @@ export class JsonRepository implements EdlRepository {
     this.ecrire(CLE_LOGEMENTS, JSON.stringify(ids))
     this.supprimer(PREFIXE_DOSSIER + dossierId)
     this.supprimer(STORAGE_PREFIX + dossierId)
+  }
+
+  /** Efface les logements construits et tous les constats gardés dans le navigateur. */
+  async resetAll(): Promise<void> {
+    const cles = new Set<string>(this.memory.keys())
+    try {
+      for (let i = 0; i < (this.storage?.length ?? 0); i++) {
+        const cle = this.storage?.key(i)
+        if (cle) cles.add(cle)
+      }
+    } catch {
+      // Stockage indisponible : la mémoire suffit.
+    }
+    for (const cle of cles) {
+      if (
+        cle === CLE_LOGEMENTS ||
+        cle.startsWith(PREFIXE_DOSSIER) ||
+        cle.startsWith(STORAGE_PREFIX)
+      ) {
+        this.supprimer(cle)
+      }
+    }
   }
 
   private idsLogements(): string[] {
@@ -148,22 +143,6 @@ export class JsonRepository implements EdlRepository {
   }
 
   /* ------------------------------ Stockage ------------------------------ */
-
-  private async fetchDossier(dossierId: string): Promise<Dossier> {
-    const id = encodeURIComponent(dossierId)
-    const url = `${this.baseUrl}/${id}/${id}.json`
-    const response = await fetch(url)
-    if (!response.ok) {
-      throw new Error(`Dossier "${dossierId}" introuvable (${response.status} sur ${url})`)
-    }
-    let data: unknown
-    try {
-      data = await response.json()
-    } catch (e) {
-      throw new Error(`Dossier "${dossierId}" : ${url} n'est pas du JSON valide`, { cause: e })
-    }
-    return validerDossier(data, url)
-  }
 
   private read(dossierId: string): Edl[] {
     const key = STORAGE_PREFIX + dossierId

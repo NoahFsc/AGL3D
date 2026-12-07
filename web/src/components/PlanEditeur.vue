@@ -15,11 +15,13 @@ import {
   clePiece,
   emplacementLibre,
   erreurEmprise,
+  erreurRedimensionnement,
   libellePieceParDefaut,
   modifierPiece,
   pieceDeObjet,
   supprimerPiece,
   type Emprise,
+  type Gabarit,
 } from '@/utils/plan'
 
 const props = defineProps<{
@@ -30,6 +32,8 @@ const props = defineProps<{
   objetSelectionne: string | null
   /** Revêtements reçus dans `ready` ; vide avec un build Unity qui n'en envoie pas. */
   revetements: Revetement[]
+  /** Taille des objets par type, d'après le catalogue : vide avec un build qui ne l'envoie pas. */
+  gabarits: ReadonlyMap<string, Gabarit>
 }>()
 
 const emit = defineEmits<{
@@ -134,7 +138,13 @@ const brouillon = computed<Emprise | null>(() => {
 const erreurBrouillon = computed(() => {
   const g = geste.value
   if (!g || !brouillon.value) return null
-  return erreurEmprise(props.plan, brouillon.value, g.type === 'tracer' ? undefined : g.piece.key)
+  if (g.type === 'tracer') return erreurEmprise(props.plan, brouillon.value)
+  return (
+    erreurEmprise(props.plan, brouillon.value, g.piece.key) ??
+    (g.type === 'deplacer'
+      ? null
+      : erreurRedimensionnement(props.plan, g.piece.key, brouillon.value, props.gabarits))
+  )
 })
 
 /** Vrai si le geste n'a rien changé à la pièce : on ne montre pas d'aperçu. */
@@ -215,7 +225,7 @@ function terminer(event: PointerEvent) {
   const deplacement = g.type === 'deplacer'
   emit(
     'modifier',
-    modifierPiece(props.plan, g.piece.key, emprise, deplacement),
+    modifierPiece(props.plan, g.piece.key, emprise, deplacement, props.gabarits),
     `${g.piece.label}\u00a0: ${deplacement ? 'déplacée' : 'redimensionnée'}.`,
   )
 }
@@ -448,7 +458,12 @@ function redimensionner() {
     return
   }
   const valide = emprise as Emprise
-  const erreur = erreurEmprise(props.plan, valide, piece.key)
+  // Taille inchangée : la pièce se déplace avec ses objets ; sinon les objets muraux
+  // suivent leur mur et chaque objet doit encore tenir dans la pièce.
+  const deplacement = valide.largeur === piece.largeur && valide.profondeur === piece.profondeur
+  const erreur =
+    erreurEmprise(props.plan, valide, piece.key) ??
+    (deplacement ? null : erreurRedimensionnement(props.plan, piece.key, valide, props.gabarits))
   if (erreur) {
     erreurFormulaire.value = erreur
     remplir(piece)
@@ -464,7 +479,11 @@ function redimensionner() {
     remplir(piece)
     return
   }
-  emit('modifier', modifierPiece(props.plan, piece.key, valide), `${piece.label} modifiée.`)
+  emit(
+    'modifier',
+    modifierPiece(props.plan, piece.key, valide, deplacement, props.gabarits),
+    `${piece.label} modifiée.`,
+  )
 }
 
 function supprimer() {

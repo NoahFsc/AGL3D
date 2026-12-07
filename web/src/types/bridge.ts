@@ -33,6 +33,14 @@ export interface CatalogueItem {
   unite: string
   /** Adossé à un mur : Unity choisit sa rotation. */
   mural: boolean
+  /**
+   * Emprise au sol sans rotation, relative au point d'ancrage, en mètres : x le long du mur,
+   * z vers l'intérieur. Absente avec un build Unity antérieur.
+   */
+  xMin?: number
+  xMax?: number
+  zMin?: number
+  zMax?: number
 }
 
 /** Revêtement de sol ou de murs, défini côté Unity et envoyé dans `ready`. */

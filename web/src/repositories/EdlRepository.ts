@@ -40,4 +40,7 @@ export interface EdlRepository {
 
   /** Supprime un logement construit et ses états des lieux. */
   deleteLogement(dossierId: string): Promise<void>
+
+  /** Efface toutes les données : logements construits et constats de tous les logements. */
+  resetAll(): Promise<void>
 }

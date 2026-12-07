@@ -149,6 +149,14 @@ namespace AGL3D.Bridge
         public string unite;
         /// <summary>Vrai : l'objet se pose dos à un mur.</summary>
         public bool mural;
+        /// <summary>
+        /// Emprise au sol sans rotation, relative au point d'ancrage, en mètres : x le long du
+        /// mur, z vers l'intérieur de la pièce (dos de l'objet mural en z = 0).
+        /// </summary>
+        public float xMin;
+        public float xMax;
+        public float zMin;
+        public float zMax;
     }
 
     /// <summary>Revêtement de sol ou de murs proposé pour une pièce, envoyé dans ready.</summary>

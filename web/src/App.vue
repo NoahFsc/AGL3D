@@ -17,12 +17,13 @@ import LogementSelector, { type ChoixLogement } from '@/components/LogementSelec
 import PlanEditeur from '@/components/PlanEditeur.vue'
 import CatalogueConstruction from '@/components/CatalogueConstruction.vue'
 import FicheConstruction from '@/components/FicheConstruction.vue'
-import { edlRepository } from '@/repositories'
+import { edlRepository, stockageActif } from '@/repositories'
 import { clesDegradees } from '@/utils/comparaison'
 import {
   ajouterObjet,
   deplacerObjet,
   elementsDuPlan,
+  gabaritsDuCatalogue,
   memesEmprises,
   modifierObjet,
   normaliserRotation,
@@ -341,7 +342,7 @@ async function chargerDemo() {
 
 /** Efface tous les constats enregistrés, après confirmation, et revient à l'accueil. */
 async function toutEffacer() {
-  if (!window.confirm('Effacer tous les constats enregistrés sur cet appareil ?')) return
+  if (!window.confirm(`Effacer tous les constats enregistrés ${lieuStockage.value} ?`)) return
   await edlRepository.reset(dossierId.value)
   edls.value = []
   arreterPilotage()
@@ -350,6 +351,32 @@ async function toutEffacer() {
   mode.value = estConstruit.value && pieces.value.length === 0 ? 'construction' : 'accueil'
   apresChangementEdls()
   afficherMessage('Constats effacés.')
+}
+
+/** Où sont enregistrées les données, pour les libellés. */
+const lieuStockage = computed(() =>
+  stockageActif.value === 'serveur' ? 'sur le serveur' : 'sur cet appareil',
+)
+
+/**
+ * Efface toutes les données (logements construits et constats de tous les logements), après
+ * confirmation, puis rouvre la démo sur l'accueil.
+ */
+async function reinitialiser() {
+  const question =
+    `Supprimer toutes les données enregistrées ${lieuStockage.value}\u00a0: ` +
+    'logements construits et constats de tous les logements, démo comprise ?'
+  if (!window.confirm(question)) return
+  try {
+    await edlRepository.resetAll()
+  } catch (e) {
+    console.error('[AGL3D] Réinitialisation impossible', e)
+    afficherMessage("Les données n'ont pas pu être réinitialisées.", true)
+    return
+  }
+  await rafraichirLogements()
+  await chargerLogement(DEMO_ID)
+  afficherMessage('Données réinitialisées.')
 }
 
 /** Ferme la fiche et renvoie le mode et les repères à Unity. */
@@ -458,6 +485,8 @@ function arreterPilotage() {
 
 /** Catalogue reçu dans `ready` ; vide avec un build Unity antérieur au constructeur. */
 const catalogue = ref<CatalogueItem[]>([])
+/** Taille des objets par type, pour contrôler le redimensionnement des pièces. */
+const gabarits = computed(() => gabaritsDuCatalogue(catalogue.value))
 /** Revêtements reçus dans `ready` ; vide avec un build Unity qui n'en envoie pas. */
 const revetements = ref<Revetement[]>([])
 /** Pièce sélectionnée sur le plan 2D. */
@@ -825,6 +854,7 @@ function onMessage(message: UnityToVueMessage) {
           class="xl:col-start-1"
           :plan="plan"
           :revetements="revetements"
+          :gabarits="gabarits"
           :selection="pieceDuPlan"
           :objet-selectionne="objetSelectionne?.key ?? null"
           @modifier="modifierPlan"
@@ -884,13 +914,20 @@ function onMessage(message: UnityToVueMessage) {
       >
         Tout effacer
       </button>
+      <button
+        type="button"
+        class="cursor-pointer font-semibold text-primary-300 underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-300"
+        @click="reinitialiser"
+      >
+        Réinitialiser les données
+      </button>
       <p class="text-neutrals-200">
         {{
           nombreConstats === 0
             ? 'Aucun constat'
             : `${nombreConstats} constat${nombreConstats > 1 ? 's' : ''}`
         }}
-        enregistré{{ nombreConstats > 1 ? 's' : '' }} sur cet appareil
+        enregistré{{ nombreConstats > 1 ? 's' : '' }} {{ lieuStockage }}
       </p>
     </div>
 

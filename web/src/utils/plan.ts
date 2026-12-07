@@ -209,19 +209,157 @@ export function modifierPiece(
   key: PieceKey,
   emprise: Emprise,
   emporterObjets = true,
+  gabarits: ReadonlyMap<string, Gabarit> = new Map(),
 ): Plan {
   const piece = plan.pieces.find((p) => p.key === key)
   if (!piece) return plan
-  const erreur = erreurEmprise(plan, emprise, key)
+  const erreur =
+    erreurEmprise(plan, emprise, key) ??
+    (emporterObjets ? null : erreurRedimensionnement(plan, key, emprise, gabarits))
   if (erreur) throw new Error(erreur)
-  const dx = emporterObjets ? emprise.x - piece.x : 0
-  const dz = emporterObjets ? emprise.z - piece.z : 0
+  const dx = emprise.x - piece.x
+  const dz = emprise.z - piece.z
   return {
     pieces: plan.pieces.map((p) => (p.key === key ? { ...p, ...emprise } : p)),
-    objets: plan.objets.map((o) =>
-      pieceDeObjet(o.key) === key ? { ...o, x: o.x + dx, z: o.z + dz } : o,
-    ),
+    objets: plan.objets.map((o) => {
+      if (pieceDeObjet(o.key) !== key) return o
+      if (emporterObjets) return { ...o, x: o.x + dx, z: o.z + dz }
+      const suivi = suivreSonMur(o, piece, emprise, gabarits.get(o.type))
+      // Au millimètre, comme les positions envoyées par Unity.
+      return {
+        ...suivi,
+        x: Math.round(suivi.x * 1000) / 1000,
+        z: Math.round(suivi.z * 1000) / 1000,
+      }
+    }),
   }
+}
+
+/* ------------------------- Redimensionnement ------------------------- */
+
+/** Épaisseur des murs générés par Unity, en mètres. */
+export const EPAISSEUR_MUR = 0.08
+/** Tolérance des contrôles d'emprise, en mètres (Unity arrondit au millimètre). */
+const TOLERANCE = 0.02
+
+/**
+ * Gabarit d'un type d'objet, d'après le catalogue reçu de Unity : emprise au sol sans
+ * rotation, relative au point d'ancrage (x le long du mur, z vers l'intérieur de la pièce).
+ */
+export interface Gabarit {
+  mural: boolean
+  xMin: number
+  xMax: number
+  zMin: number
+  zMax: number
+}
+
+export type Mur = 'nord' | 'est' | 'sud' | 'ouest'
+
+/** Mur contre lequel est adossé un objet mural, d'après sa rotation (nord 180°, est 270°…). */
+export function murDeRotation(rotation: number): Mur {
+  const r = normaliserRotation(rotation)
+  return r === 180 ? 'nord' : r === 270 ? 'est' : r === 90 ? 'ouest' : 'sud'
+}
+
+/** Emprise au sol d'un objet posé, rotation comprise, dans le repère du logement. */
+export function empriseObjet(
+  objet: Pick<PlanObjet, 'x' | 'z' | 'rotation'>,
+  g: Gabarit,
+): { xMin: number; xMax: number; zMin: number; zMax: number } {
+  // Rotation de Unity autour de y : x' = x cos + z sin, z' = -x sin + z cos.
+  const a = (normaliserRotation(objet.rotation) * Math.PI) / 180
+  const cos = Math.round(Math.cos(a))
+  const sin = Math.round(Math.sin(a))
+  const xs: number[] = []
+  const zs: number[] = []
+  for (const lx of [g.xMin, g.xMax])
+    for (const lz of [g.zMin, g.zMax]) {
+      xs.push(objet.x + lx * cos + lz * sin)
+      zs.push(objet.z - lx * sin + lz * cos)
+    }
+  return {
+    xMin: Math.min(...xs),
+    xMax: Math.max(...xs),
+    zMin: Math.min(...zs),
+    zMax: Math.max(...zs),
+  }
+}
+
+/** Objet mural déplacé avec son mur quand la pièce change de taille ; les autres restent. */
+function suivreSonMur(
+  objet: PlanObjet,
+  avant: Emprise,
+  apres: Emprise,
+  g: Gabarit | undefined,
+): PlanObjet {
+  if (!g?.mural) return objet
+  switch (murDeRotation(objet.rotation)) {
+    case 'nord':
+      return { ...objet, z: objet.z + apres.z + apres.profondeur - (avant.z + avant.profondeur) }
+    case 'sud':
+      return { ...objet, z: objet.z + apres.z - avant.z }
+    case 'est':
+      return { ...objet, x: objet.x + apres.x + apres.largeur - (avant.x + avant.largeur) }
+    case 'ouest':
+      return { ...objet, x: objet.x + apres.x - avant.x }
+  }
+}
+
+/**
+ * Raison de refuser le redimensionnement de la pièce `key` à `emprise` : un de ses objets
+ * (les muraux ayant suivi leur mur) dépasserait de l'intérieur de la pièce. `null` si
+ * tout tient. Les objets dont on ne connaît pas le gabarit ne sont pas contrôlés.
+ */
+export function erreurRedimensionnement(
+  plan: Plan,
+  key: PieceKey,
+  emprise: Emprise,
+  gabarits: ReadonlyMap<string, Gabarit>,
+): string | null {
+  const piece = plan.pieces.find((p) => p.key === key)
+  if (!piece) return null
+  const interieur = {
+    xMin: emprise.x + EPAISSEUR_MUR,
+    xMax: emprise.x + emprise.largeur - EPAISSEUR_MUR,
+    zMin: emprise.z + EPAISSEUR_MUR,
+    zMax: emprise.z + emprise.profondeur - EPAISSEUR_MUR,
+  }
+  for (const avant of plan.objets) {
+    if (pieceDeObjet(avant.key) !== key) continue
+    const g = gabarits.get(avant.type)
+    if (!g) continue
+    const objet = suivreSonMur(avant, piece, emprise, g)
+    const e = empriseObjet(objet, g)
+    // Côté du mur d'un objet mural : il est dans l'épaisseur du mur, on ne le contrôle pas.
+    const mur = g.mural ? murDeRotation(objet.rotation) : null
+    const deborde =
+      (mur !== 'ouest' && e.xMin < interieur.xMin - TOLERANCE) ||
+      (mur !== 'est' && e.xMax > interieur.xMax + TOLERANCE) ||
+      (mur !== 'sud' && e.zMin < interieur.zMin - TOLERANCE) ||
+      (mur !== 'nord' && e.zMax > interieur.zMax + TOLERANCE)
+    if (deborde) return `${objet.label} ne tiendrait plus dans la pièce`
+  }
+  return null
+}
+
+/** Gabarits par type d'objet, d'après le catalogue (vide avec un build sans les tailles). */
+export function gabaritsDuCatalogue(
+  catalogue: readonly (Partial<Gabarit> & { id: string; mural: boolean })[],
+): Map<string, Gabarit> {
+  const gabarits = new Map<string, Gabarit>()
+  for (const item of catalogue) {
+    const { xMin, xMax, zMin, zMax } = item
+    if ([xMin, xMax, zMin, zMax].every((v) => typeof v === 'number'))
+      gabarits.set(item.id, {
+        mural: item.mural,
+        xMin: xMin!,
+        xMax: xMax!,
+        zMin: zMin!,
+        zMax: zMax!,
+      })
+  }
+  return gabarits
 }
 
 /** Même emprise au sol (clé, position, taille), sans tenir compte du nom ni des revêtements. */
