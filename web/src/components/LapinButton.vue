@@ -1,5 +1,5 @@
 <script setup lang="ts">
-/** Bouton qui donne ou rend la main sur le lapin ; le clavier va à Unity tant que la 3D a le focus. */
+/** Donne ou rend la main sur le lapin. */
 defineProps<{ actif: boolean }>()
 
 const emit = defineEmits<{ basculer: [] }>()

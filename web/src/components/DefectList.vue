@@ -1,11 +1,7 @@
 <script setup lang="ts">
-/**
- * Liste des défauts du mode Comparer (C7) : les éléments dégradés entre l'entrée et la
- * sortie, du plus dégradé au moins dégradé, avec leur pièce, « avant → après » et le
- * commentaire de sortie. Un clic sur un défaut émet `ouvrir` : la page envoie
- * `focusElement` pour amener la caméra dessus et ouvre sa fiche de comparaison.
- */
+/** Éléments dégradés entre l'entrée et la sortie, du plus dégradé au moins dégradé. */
 import { computed } from 'vue'
+import IconeLucide from '@/components/IconeLucide.vue'
 import type { Edl, Element, ElementKey, Piece } from '@/types/edl'
 import { trouverDegradations } from '@/utils/comparaison'
 import { BADGES_ETAT } from '@/utils/etats'
@@ -81,22 +77,7 @@ const defauts = computed(() =>
               >
                 {{ BADGES_ETAT[defaut.avant].label }}
               </span>
-              <!-- Lucide « arrow-right » -->
-              <svg
-                class="text-neutrals-200"
-                width="14"
-                height="14"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                aria-hidden="true"
-              >
-                <path d="M5 12h14" />
-                <path d="m12 5 7 7-7 7" />
-              </svg>
+              <IconeLucide nom="arrow-right" :taille="14" class="text-neutrals-200" />
               <span
                 class="rounded-full px-2 py-0.5 text-caption font-semibold"
                 :class="BADGES_ETAT[defaut.apres].classes"

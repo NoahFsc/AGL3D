@@ -1,61 +1,63 @@
 <script setup lang="ts">
 /**
- * Changement de mode (C4) : les boutons Entrée, Sortie et Comparer de `HomeScreen`, et le
- * court message d'aide affiché après un clic sur Entrée ou Sortie, les deux modes où l'on
- * note. Émet `choisir` avec le mode cliqué ; la page envoie alors `init` et `setPoints`.
- * La caméra ne bouge pas : seuls les boutons de pièce la déplacent.
- *
- * Le message disparaît après quelques secondes, dès qu'une fiche s'ouvre (l'utilisateur a
- * compris où cliquer) ou quand on passe en Comparer.
+ * Boutons Entrée, Sortie et Comparer posés sur la 3D, et message d'aide après un clic sur
+ * Entrée ou Sortie. Sortie et Comparer attendent que l'entrée soit faite.
  */
 import { onBeforeUnmount, ref, watch } from 'vue'
-import HomeScreen, { type ModeChoisi } from '@/components/HomeScreen.vue'
+import IconeLucide from '@/components/IconeLucide.vue'
 import type { ModeAffichage } from '@/types/bridge'
+
+export type ModeChoisi = Exclude<ModeAffichage, 'accueil'>
 
 const props = defineProps<{
   mode: ModeAffichage
   entreeFaite: boolean
-  /** Vrai quand une fiche est ouverte : le message d'aide n'a plus lieu d'être. */
+  /** Une fiche ouverte masque le message d'aide. */
   ficheOuverte: boolean
 }>()
 
 const emit = defineEmits<{ choisir: [mode: ModeChoisi] }>()
 
-/** Durée d'affichage du message d'aide, en millisecondes. */
+const BOUTONS: { mode: ModeChoisi; label: string; apresEntree: boolean }[] = [
+  { mode: 'entree', label: 'Entrée', apresEntree: false },
+  { mode: 'sortie', label: 'Sortie', apresEntree: true },
+  { mode: 'comparer', label: 'Comparer', apresEntree: true },
+]
+
 const DUREE_AIDE = 6000
 
 const aideVisible = ref(false)
 let minuterie: ReturnType<typeof setTimeout> | undefined
+
+function desactive(bouton: (typeof BOUTONS)[number]): boolean {
+  return bouton.apresEntree && !props.entreeFaite
+}
+
+/** Seul le mode en cours est rempli : sur l'accueil, aucun bouton ne l'est. */
+function classeBouton(bouton: (typeof BOUTONS)[number]): string {
+  if (desactive(bouton)) return 'cursor-not-allowed border-neutrals-50 bg-white text-neutrals-100'
+  return props.mode === bouton.mode
+    ? 'cursor-pointer border-primary-300 bg-primary-300 text-white'
+    : 'cursor-pointer border-primary-300 bg-white text-primary-300'
+}
 
 function masquerAide() {
   clearTimeout(minuterie)
   aideVisible.value = false
 }
 
-/** Modes où l'on note des éléments : le message d'aide y a sa place. */
-function estModeDeNotation(mode: ModeAffichage): boolean {
-  return mode === 'entree' || mode === 'sortie'
-}
-
 function choisir(mode: ModeChoisi) {
   emit('choisir', mode)
   masquerAide()
-  if (!estModeDeNotation(mode)) return
+  if (mode === 'comparer') return
   aideVisible.value = true
   minuterie = setTimeout(masquerAide, DUREE_AIDE)
 }
 
 watch(
-  () => props.mode,
-  (mode) => {
-    if (!estModeDeNotation(mode)) masquerAide()
-  },
-)
-
-watch(
-  () => props.ficheOuverte,
-  (ouverte) => {
-    if (ouverte) masquerAide()
+  () => props.mode === 'comparer' || props.mode === 'accueil' || props.ficheOuverte,
+  (masquer) => {
+    if (masquer) masquerAide()
   },
 )
 
@@ -63,7 +65,26 @@ onBeforeUnmount(() => clearTimeout(minuterie))
 </script>
 
 <template>
-  <HomeScreen :mode="mode" :entree-faite="entreeFaite" @choisir="choisir" />
+  <div class="pointer-events-none absolute inset-0 p-4 max-md:p-3">
+    <nav
+      class="pointer-events-auto flex flex-wrap gap-3 max-md:gap-2"
+      aria-label="Choix de l'état des lieux"
+    >
+      <button
+        v-for="bouton in BOUTONS"
+        :key="bouton.mode"
+        type="button"
+        class="inline-flex h-9 items-center justify-center rounded-sm border-2 px-4 whitespace-nowrap shadow-raised focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-300 max-md:h-12 max-md:flex-1 max-md:px-3"
+        :class="classeBouton(bouton)"
+        :aria-pressed="mode === bouton.mode"
+        :disabled="desactive(bouton)"
+        :title="desactive(bouton) ? 'Faites d\'abord l\'état des lieux d\'entrée' : ''"
+        @click="choisir(bouton.mode)"
+      >
+        {{ bouton.label }}
+      </button>
+    </nav>
+  </div>
   <div
     class="pointer-events-none absolute inset-x-0 top-16 flex justify-center px-4 max-md:top-20"
     aria-live="polite"
@@ -78,27 +99,7 @@ onBeforeUnmount(() => clearTimeout(minuterie))
         v-if="aideVisible"
         class="flex items-center gap-2 rounded-md bg-neutrals-400 px-4 py-3 text-white shadow-raised"
       >
-        <!-- Lucide « mouse-pointer-click » -->
-        <svg
-          class="shrink-0"
-          width="20"
-          height="20"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          aria-hidden="true"
-        >
-          <path d="M14 4.1 12 6" />
-          <path d="m5.1 8-2.9-.8" />
-          <path d="m6 12-1.9 2" />
-          <path d="M7.2 2.2 8 5.1" />
-          <path
-            d="M9.037 9.69a.498.498 0 0 1 .653-.653l11 4.5a.5.5 0 0 1-.074.949l-4.349 1.041a1 1 0 0 0-.74.739l-1.04 4.35a.5.5 0 0 1-.95.074z"
-          />
-        </svg>
+        <IconeLucide nom="mouse-pointer-click" class="shrink-0" />
         Survolez un élément, cliquez pour le noter.
       </p>
     </Transition>

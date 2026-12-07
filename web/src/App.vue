@@ -1,5 +1,5 @@
 <script setup lang="ts">
-/** Page de démo : la 3D Unity dans une page AGL, avec l'écran d'accueil par-dessus. */
+/** Page d'état des lieux : la maquette 3D, les fiches et les listes d'éléments. */
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import AglShell from '@/components/AglShell.vue'
 import ComparisonCard from '@/components/ComparisonCard.vue'
@@ -7,10 +7,10 @@ import ComparisonList from '@/components/ComparisonList.vue'
 import DefectList from '@/components/DefectList.vue'
 import ElementCard, { type SaisieConstat } from '@/components/ElementCard.vue'
 import ElementChecklist from '@/components/ElementChecklist.vue'
-import type { ModeChoisi } from '@/components/HomeScreen.vue'
 import LapinButton from '@/components/LapinButton.vue'
 import MeterCard from '@/components/MeterCard.vue'
-import ModeSwitch from '@/components/ModeSwitch.vue'
+import IconeLucide from '@/components/IconeLucide.vue'
+import ModeSwitch, { type ModeChoisi } from '@/components/ModeSwitch.vue'
 import RoomButtons from '@/components/RoomButtons.vue'
 import UnityViewer from '@/components/UnityViewer.vue'
 import { edlRepository } from '@/repositories'
@@ -21,10 +21,8 @@ import type { Constat, Dossier, Edl, ElementKey, Etat, TypeEdl } from '@/types/e
 const DOSSIER_ID = 'appart-demo'
 
 const viewer = ref<InstanceType<typeof UnityViewer> | null>(null)
-const received = ref<UnityToVueMessage[]>([])
 
 const dossier = ref<Dossier | null>(null)
-/** Erreur de lecture du dossier, affichée au-dessus de la 3D. */
 const erreurDossier = ref<string | null>(null)
 const edls = ref<Edl[]>([])
 const titre = computed(() => dossier.value?.logement.libelle ?? '')
@@ -32,14 +30,13 @@ const adresse = computed(() => dossier.value?.logement.adresse ?? '')
 const mode = ref<ModeAffichage>('accueil')
 const unityPret = ref(false)
 const pieces = computed(() => dossier.value?.pieces ?? [])
-/** Pièce où se trouve la caméra, mise à jour par `roomChanged`. */
+/** Pièce visée par la caméra, d'après `roomChanged`. */
 const pieceCourante = ref<CibleCamera | null>(null)
 
 const entreeFaite = computed(() =>
   edls.value.some((edl) => edl.type === 'entree' && edl.constats.length > 0),
 )
 
-/** Charge le logement et vérifie si l'entrée est déjà faite. */
 onMounted(async () => {
   try {
     const [d, e] = await Promise.all([
@@ -48,7 +45,7 @@ onMounted(async () => {
     ])
     dossier.value = d
     edls.value = e
-    // Unity a pu envoyer `ready` avant la fin du chargement : on complète ses repères.
+    // Si la 3D est déjà prête, elle attend ses repères.
     if (unityPret.value) envoyerPoints()
   } catch (e) {
     console.error('[AGL3D] Dossier illisible', e)
@@ -65,15 +62,11 @@ const LIBELLES_MODE: Record<ModeAffichage, string> = {
 
 const filAriane = computed(() => ['États des lieux', titre.value, LIBELLES_MODE[mode.value]])
 
-/** Envoie le mode courant à Unity (`init`). */
 function envoyerMode() {
   viewer.value?.send('init', { dossierId: DOSSIER_ID, mode: mode.value })
 }
 
-/**
- * Passe dans le mode choisi (C4) : `init` puis `setPoints` partent vers Unity, tout de suite
- * ou à `ready`. La caméra ne bouge pas : seuls les boutons de pièce la déplacent.
- */
+/** Passe dans le mode choisi. La caméra ne bouge pas : seuls les boutons de pièce la déplacent. */
 function choisir(nouveauMode: ModeChoisi) {
   arreterPilotage()
   selection.value = null
@@ -83,12 +76,11 @@ function choisir(nouveauMode: ModeChoisi) {
   envoyerPoints()
 }
 
-/* ------------------------------ Fiche (B4) ------------------------------ */
+/* --------------------------------- Fiche --------------------------------- */
 
-/** Élément dont la fiche est ouverte, avec l'abscisse du clic pour placer la fiche. */
+/** Élément dont la fiche est ouverte, et abscisse du clic pour placer la fiche. */
 const selection = ref<{ key: ElementKey; x: number } | null>(null)
 
-/** La fiche s'ouvre seulement pendant une entrée ou une sortie. */
 const typeEdl = computed<TypeEdl | null>(() =>
   mode.value === 'entree' || mode.value === 'sortie' ? mode.value : null,
 )
@@ -109,7 +101,6 @@ const constatSelectionne = computed(
   () => edlCourant.value?.constats.find((c) => c.elementKey === selection.value?.key) ?? null,
 )
 
-/** État des lieux d'entrée, pour rappeler l'index d'un compteur à la sortie. */
 const edlEntree = computed(() => edls.value.find((edl) => edl.type === 'entree') ?? null)
 
 const releveEntree = computed(
@@ -117,18 +108,14 @@ const releveEntree = computed(
     edlEntree.value?.constats.find((c) => c.elementKey === selection.value?.key)?.releve ?? null,
 )
 
-/** Une fiche s'ouvre pendant une entrée, une sortie, ou en mode Comparer (en lecture seule). */
 const ficheAutorisee = computed(() => typeEdl.value !== null || mode.value === 'comparer')
 
-/**
- * Ouvre la fiche de l'élément cliqué. Sur l'accueil, le clic lance l'entrée. En mode
- * Comparer, la fiche montre l'élément à l'entrée et à la sortie.
- */
+/** Ouvre la fiche de l'élément cliqué. Sur l'accueil, le clic lance l'entrée. */
 function ouvrirFiche(key: ElementKey, x: number) {
   const element = dossier.value?.elements.find((e) => e.key === key)
   const connu = element !== undefined
   if (element && mode.value === 'accueil') {
-    // `init` retire la sélection dans Unity : on la redonne juste après.
+    // `init` retire la sélection : on la redonne.
     choisir('entree')
     viewer.value?.send('select', { key })
   }
@@ -141,13 +128,9 @@ function ouvrirFiche(key: ElementKey, x: number) {
   selection.value = { key, x }
 }
 
-/** Section de la 3D, ramenée à l'écran quand la liste est en dessous. */
 const sectionMaquette = ref<HTMLElement | null>(null)
 
-/**
- * Ouvre la fiche d'un élément choisi dans la liste : la surbrillance et la caméra
- * suivent dans la 3D. La fiche se place à droite, comme pour un clic à gauche.
- */
+/** Ouvre la fiche d'un élément de la liste : la 3D le sélectionne et la caméra s'en approche. */
 function ouvrirDepuisListe(key: ElementKey) {
   if (!ficheAutorisee.value) return
   arreterPilotage()
@@ -165,17 +148,13 @@ function fermerFiche() {
 
 const LIBELLES_ETAT: Record<Etat, string> = { bon: 'Bon', usage: 'Usage', mauvais: 'Mauvais' }
 
-/**
- * Enregistre le constat dans l'état des lieux en cours, met à jour les repères et
- * confirme l'enregistrement. En cas d'échec, la fiche reste ouverte.
- */
+/** Enregistre le constat, met à jour les repères et confirme. En cas d'échec, la fiche reste ouverte. */
 async function validerFiche(saisie: SaisieConstat) {
   const key = selection.value?.key
   const type = typeEdl.value
   const element = elementSelectionne.value
   if (!key || !type || !element) return
 
-  // On garde la photo et le relevé d'un constat existant : la fiche ne les modifie pas.
   const ancien = constatSelectionne.value
   const constat: Constat = { ...ancien, elementKey: key, ...saisie, photo: ancien?.photo ?? null }
   try {
@@ -195,7 +174,7 @@ async function validerFiche(saisie: SaisieConstat) {
   afficherMessage(`${element.label}\u00a0: ${detail}, enregistré.`)
 }
 
-/* -------------------------- Jeu de démo (B5) --------------------------- */
+/* ------------------------------ Jeu de démo ------------------------------ */
 
 const nombreConstats = computed(() => edls.value.reduce((n, edl) => n + edl.constats.length, 0))
 
@@ -239,7 +218,7 @@ function apresChangementEdls() {
 
 /* ------------------------------ Message ------------------------------- */
 
-/** Message court en bas de l'écran, retour visuel de chaque action. */
+/** Message de confirmation en bas de l'écran. */
 const message = ref<{ texte: string; erreur: boolean } | null>(null)
 let minuterieMessage: ReturnType<typeof setTimeout> | undefined
 
@@ -251,16 +230,13 @@ function afficherMessage(texte: string, erreur = false) {
 
 onBeforeUnmount(() => clearTimeout(minuterieMessage))
 
-/** État des lieux de sortie, s'il existe. */
 const edlSortie = computed(() => edls.value.find((edl) => edl.type === 'sortie') ?? null)
 
-/** Éléments dégradés entre l'entrée et la sortie (C5). */
 const degradees = computed(() => clesDegradees(edlEntree.value, edlSortie.value))
 
 /**
- * État des lieux dont Unity affiche les repères : celui en cours pendant une entrée ou une
- * sortie ; la sortie en mode Comparer ; sur l'accueil, le plus récent qui a des constats
- * (la sortie, sinon l'entrée).
+ * État des lieux affiché par les repères : celui en cours, la sortie en mode Comparer, sinon
+ * le plus récent qui a des constats.
  */
 const edlDesReperes = computed(() => {
   if (typeEdl.value) return edlCourant.value
@@ -270,11 +246,7 @@ const edlDesReperes = computed(() => {
   return avecConstats('sortie') ?? avecConstats('entree') ?? null
 })
 
-/**
- * Envoie à Unity un repère par élément du dossier, dans l'ordre de la liste : coloré selon
- * son constat dans `edlDesReperes`, gris (état vide) s'il n'est pas encore noté. En mode
- * Comparer, `degrade` marque les éléments dégradés, que Unity fait passer au rouge (C6).
- */
+/** Envoie un repère par élément : coloré s'il est noté, gris sinon, marqué `degrade` en mode Comparer. */
 function envoyerPoints() {
   const constats = edlDesReperes.value?.constats ?? []
   const points: PointPayload[] = (dossier.value?.elements ?? []).map((e) => ({
@@ -294,10 +266,10 @@ function allerDans(room: CibleCamera) {
 
 /* --------------------------- Pilotage du lapin --------------------------- */
 
-/** Vrai quand le lapin se pilote au clavier, caméra en vue de dessus. */
+/** Vrai quand le lapin se pilote au clavier, caméra derrière lui. */
 const lapinPilote = ref(false)
 
-/** Prend le contrôle du lapin, ou le rend et ramène la vue d'ensemble. */
+/** Prend le contrôle du lapin, ou le rend en revenant à la vue d'ensemble. */
 function basculerLapin() {
   if (lapinPilote.value) {
     arreterPilotage()
@@ -306,24 +278,33 @@ function basculerLapin() {
   }
   lapinPilote.value = true
   viewer.value?.send('controleLapin', { actif: true })
-  // Le clavier va à Unity seulement quand le canvas a le focus.
+  // Le clavier va à Unity tant que le canvas a le focus.
   viewer.value?.focus()
 }
 
-/** Rend la main sur le lapin sans bouger la caméra (une autre action va la placer). */
+/** Touches du pilotage qui feraient aussi défiler la page. */
+const TOUCHES_DEFILEMENT = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' '])
+
+/** Pendant le pilotage, les flèches et Espace pilotent le lapin sans faire défiler la page. */
+function bloquerDefilement(event: KeyboardEvent) {
+  if (!lapinPilote.value || !TOUCHES_DEFILEMENT.has(event.key)) return
+  const cible = event.target as HTMLElement | null
+  if (cible?.closest('input, textarea, select, [contenteditable="true"]')) return
+  event.preventDefault()
+}
+
+onMounted(() => window.addEventListener('keydown', bloquerDefilement))
+onBeforeUnmount(() => window.removeEventListener('keydown', bloquerDefilement))
+
+/** Rend la main sur le lapin sans bouger la caméra. */
 function arreterPilotage() {
   if (!lapinPilote.value) return
   lapinPilote.value = false
   viewer.value?.send('controleLapin', { actif: false })
 }
 
-/**
- * Journalise les messages Unity, envoie le mode à `ready`, ouvre ou ferme la fiche
- * et suit la pièce courante.
- */
 function onMessage(message: UnityToVueMessage) {
-  console.info('[AGL3D] Unity -> Vue', message)
-  received.value.unshift(message)
+  console.debug('[AGL3D] Unity -> Vue', message)
 
   switch (message.type) {
     case 'ready':
@@ -351,25 +332,7 @@ function onMessage(message: UnityToVueMessage) {
       class="flex items-start gap-3 rounded-md bg-mauvais-100 px-4 py-3 text-mauvais-500"
       role="alert"
     >
-      <!-- Lucide « triangle-alert » -->
-      <svg
-        class="mt-0.5 shrink-0"
-        width="20"
-        height="20"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="2"
-        stroke-linecap="round"
-        stroke-linejoin="round"
-        aria-hidden="true"
-      >
-        <path
-          d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"
-        />
-        <path d="M12 9v4" />
-        <path d="M12 17h.01" />
-      </svg>
+      <IconeLucide nom="triangle-alert" class="mt-0.5 shrink-0" />
       <div class="min-w-0">
         <p class="font-semibold">Les données du logement sont illisibles.</p>
         <p class="text-caption whitespace-pre-line">{{ erreurDossier }}</p>
@@ -377,92 +340,89 @@ function onMessage(message: UnityToVueMessage) {
     </div>
 
     <div class="grid gap-4 xl:grid-cols-[minmax(0,1fr)_320px] xl:items-start">
-    <section ref="sectionMaquette" class="overflow-hidden rounded-lg border border-neutrals-50">
-      <div class="relative md:[&_.viewer]:min-h-[660px] max-md:[&_.viewer]:aspect-[4/5]!">
-        <UnityViewer ref="viewer" @message="onMessage" />
-        <!-- Pas de boutons tant que la 3D n'a pas envoyé ready : l'écran de chargement
-             ou d'erreur de UnityViewer occupe la place. -->
-        <ModeSwitch
-          v-if="unityPret"
-          :mode="mode"
-          :entree-faite="entreeFaite"
-          :fiche-ouverte="selection !== null"
-          @choisir="choisir"
-        />
-        <RoomButtons
-          v-if="unityPret && mode !== 'accueil'"
-          :pieces="pieces"
-          :courante="pieceCourante"
-          :aucune="lapinPilote"
-          @focus="allerDans"
-        >
-          <LapinButton :actif="lapinPilote" @basculer="basculerLapin" />
-        </RoomButtons>
-        <ComparisonCard
-          v-if="elementSelectionne && mode === 'comparer'"
-          :element="elementSelectionne"
-          :piece="pieceSelectionnee"
+      <section ref="sectionMaquette" class="overflow-hidden rounded-lg border border-neutrals-50">
+        <div class="relative md:[&_.viewer]:min-h-[660px] max-md:[&_.viewer]:aspect-[4/5]!">
+          <UnityViewer ref="viewer" @message="onMessage" />
+          <ModeSwitch
+            v-if="unityPret"
+            :mode="mode"
+            :entree-faite="entreeFaite"
+            :fiche-ouverte="selection !== null"
+            @choisir="choisir"
+          />
+          <RoomButtons
+            v-if="unityPret && mode !== 'accueil'"
+            :pieces="pieces"
+            :courante="pieceCourante"
+            :aucune="lapinPilote"
+            @focus="allerDans"
+          >
+            <LapinButton :actif="lapinPilote" @basculer="basculerLapin" />
+          </RoomButtons>
+          <ComparisonCard
+            v-if="elementSelectionne && mode === 'comparer'"
+            :element="elementSelectionne"
+            :piece="pieceSelectionnee"
+            :entree="edlEntree"
+            :sortie="edlSortie"
+            :x="selection?.x ?? 0"
+            @fermer="fermerFiche"
+          />
+          <MeterCard
+            v-else-if="elementSelectionne?.categorie === 'compteur' && typeEdl"
+            :element="elementSelectionne"
+            :piece="pieceSelectionnee"
+            :constat="constatSelectionne"
+            :x="selection?.x ?? 0"
+            :type="typeEdl"
+            :releve-entree="releveEntree"
+            :date-entree="edlEntree?.date"
+            @valider="validerFiche"
+            @fermer="fermerFiche"
+          />
+          <ElementCard
+            v-else-if="elementSelectionne"
+            :element="elementSelectionne"
+            :piece="pieceSelectionnee"
+            :constat="constatSelectionne"
+            :x="selection?.x ?? 0"
+            @valider="validerFiche"
+            @fermer="fermerFiche"
+          />
+        </div>
+      </section>
+
+      <ElementChecklist
+        v-if="unityPret && dossier && typeEdl"
+        class="xl:sticky xl:top-4"
+        :type="typeEdl"
+        :pieces="dossier.pieces"
+        :elements="dossier.elements"
+        :constats="edlCourant?.constats ?? []"
+        :selection="selection?.key ?? null"
+        @ouvrir="ouvrirDepuisListe"
+      />
+      <!-- Mode Comparer : les défauts à droite de la 3D, tous les éléments en dessous. -->
+      <template v-else-if="unityPret && dossier && mode === 'comparer'">
+        <DefectList
+          class="xl:sticky xl:top-4 xl:row-span-2"
+          :pieces="dossier.pieces"
+          :elements="dossier.elements"
           :entree="edlEntree"
           :sortie="edlSortie"
-          :x="selection?.x ?? 0"
-          @fermer="fermerFiche"
+          :selection="selection?.key ?? null"
+          @ouvrir="ouvrirDepuisListe"
         />
-        <MeterCard
-          v-else-if="elementSelectionne?.categorie === 'compteur' && typeEdl"
-          :element="elementSelectionne"
-          :piece="pieceSelectionnee"
-          :constat="constatSelectionne"
-          :x="selection?.x ?? 0"
-          :type="typeEdl"
-          :releve-entree="releveEntree"
-          :date-entree="edlEntree?.date"
-          @valider="validerFiche"
-          @fermer="fermerFiche"
+        <ComparisonList
+          class="xl:col-start-1"
+          :pieces="dossier.pieces"
+          :elements="dossier.elements"
+          :entree="edlEntree"
+          :sortie="edlSortie"
+          :selection="selection?.key ?? null"
+          @ouvrir="ouvrirDepuisListe"
         />
-        <ElementCard
-          v-else-if="elementSelectionne"
-          :element="elementSelectionne"
-          :piece="pieceSelectionnee"
-          :constat="constatSelectionne"
-          :x="selection?.x ?? 0"
-          @valider="validerFiche"
-          @fermer="fermerFiche"
-        />
-      </div>
-    </section>
-
-    <ElementChecklist
-      v-if="unityPret && dossier && typeEdl"
-      class="xl:sticky xl:top-4"
-      :type="typeEdl"
-      :pieces="dossier.pieces"
-      :elements="dossier.elements"
-      :constats="edlCourant?.constats ?? []"
-      :selection="selection?.key ?? null"
-      @ouvrir="ouvrirDepuisListe"
-    />
-    <!-- Mode Comparer : les défauts (C7) à droite de la 3D, tous les éléments en dessous,
-         sur la largeur de la 3D. Sur un écran étroit, tout s'empile dans cet ordre. -->
-    <template v-else-if="unityPret && dossier && mode === 'comparer'">
-      <DefectList
-        class="xl:sticky xl:top-4 xl:row-span-2"
-        :pieces="dossier.pieces"
-        :elements="dossier.elements"
-        :entree="edlEntree"
-        :sortie="edlSortie"
-        :selection="selection?.key ?? null"
-        @ouvrir="ouvrirDepuisListe"
-      />
-      <ComparisonList
-        class="xl:col-start-1"
-        :pieces="dossier.pieces"
-        :elements="dossier.elements"
-        :entree="edlEntree"
-        :sortie="edlSortie"
-        :selection="selection?.key ?? null"
-        @ouvrir="ouvrirDepuisListe"
-      />
-    </template>
+      </template>
     </div>
 
     <div class="flex flex-wrap items-center gap-x-6 gap-y-2">
@@ -483,20 +443,14 @@ function onMessage(message: UnityToVueMessage) {
         Tout effacer
       </button>
       <p class="text-neutrals-200">
-        {{ nombreConstats === 0 ? 'Aucun constat' : `${nombreConstats} constat${nombreConstats > 1 ? 's' : ''}` }}
+        {{
+          nombreConstats === 0
+            ? 'Aucun constat'
+            : `${nombreConstats} constat${nombreConstats > 1 ? 's' : ''}`
+        }}
         enregistré{{ nombreConstats > 1 ? 's' : '' }} sur cet appareil
       </p>
     </div>
-
-    <details class="text-caption text-neutrals-200">
-      <summary>Messages reçus de Unity ({{ received.length }})</summary>
-      <p v-if="received.length === 0">Aucun message pour l'instant.</p>
-      <ul v-else class="pl-4">
-        <li v-for="(message, index) in received" :key="index">
-          <code>{{ message.type }}</code> {{ JSON.stringify(message.payload) }}
-        </li>
-      </ul>
-    </details>
 
     <div
       class="pointer-events-none fixed inset-x-0 bottom-6 z-50 flex justify-center px-4"
@@ -506,25 +460,7 @@ function onMessage(message: UnityToVueMessage) {
         v-if="message"
         class="flex items-center gap-2 rounded-md bg-neutrals-400 px-4 py-3 text-white shadow-raised"
       >
-        <!-- Lucide « circle-alert » ou « check » -->
-        <svg
-          width="20"
-          height="20"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          aria-hidden="true"
-        >
-          <template v-if="message.erreur">
-            <circle cx="12" cy="12" r="10" />
-            <path d="M12 8v4" />
-            <path d="M12 16h.01" />
-          </template>
-          <path v-else d="M20 6 9 17l-5-5" />
-        </svg>
+        <IconeLucide :nom="message.erreur ? 'circle-alert' : 'check'" />
         {{ message.texte }}
       </p>
     </div>

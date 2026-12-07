@@ -1,7 +1,5 @@
 /**
- * Comparaison de l'entrée et de la sortie (C5) : trouve les éléments qui se sont dégradés.
- *
- * Un élément est dégradé quand son état de sortie est pire que son état d'entrée, dans
+ * Comparaison de l'entrée et de la sortie. Un élément est dégradé quand son état de sortie est pire que son état d'entrée, dans
  * l'ordre de `ETATS` (bon, puis usage, puis mauvais). Un élément noté d'un seul côté ne se
  * compare pas : il n'est pas dégradé. Les compteurs suivent la même règle ; leur
  * consommation se lit à part, dans leur fiche.
@@ -51,7 +49,6 @@ export function trouverDegradations(
       constatSortie,
     })
   }
-  // Le tri de JavaScript est stable : à écart égal, l'ordre de la sortie est gardé.
   return degradations.sort((a, b) => b.ecart - a.ecart)
 }
 

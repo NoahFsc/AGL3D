@@ -1,13 +1,8 @@
 import type { Constat, Dossier, Edl, TypeEdl } from '@/types/edl'
 
 /**
- * Accès aux données d'état des lieux.
- *
- * Seule porte d'entrée vers les données : les composants et composables ne doivent
- * jamais lire un fichier ni le stockage du navigateur directement. Aujourd'hui
- * `JsonRepository` lit des JSON statiques et garde les constats dans le navigateur.
- * Lors de l'intégration Laravel + Inertia, une autre implémentation prendra le relais
- * sans toucher au reste de l'app.
+ * Accès aux données d'état des lieux. Les composants passent toujours par cette interface,
+ * jamais par un fichier ou le stockage du navigateur.
  */
 export interface EdlRepository {
   /** Données de référence d'un logement : logement, pièces, éléments, jeu de démo. */
@@ -28,7 +23,4 @@ export interface EdlRepository {
 
   /** Supprime les états des lieux enregistrés pour ce logement. */
   reset(dossierId: string): Promise<void>
-
-  /** URL absolue d'une photo référencée par un constat (`Constat.photo`). */
-  photoUrl(dossierId: string, photo: string): string
 }

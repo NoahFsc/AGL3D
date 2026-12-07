@@ -2,9 +2,8 @@ using System;
 
 namespace AGL3D.Bridge
 {
-    // Payloads du contrat Vue <-> Unity (docs/contrat-messages.md).
-    // Miroir de web/src/types/bridge.ts : garder les deux synchronisés.
-    // Sérialisés avec JsonUtility : champs publics, noms identiques au JSON.
+    // Messages du contrat Vue <-> Unity (docs/contrat-messages.md), miroir de web/src/types/bridge.ts.
+    // Champs publics aux noms du JSON, pour JsonUtility.
 
     /// <summary>Enveloppe lue en premier pour connaître le type du message.</summary>
     [Serializable]
@@ -37,7 +36,7 @@ namespace AGL3D.Bridge
     {
         public string key;
         public string label;
-        /// <summary>"bon" (vert) | "usage" (orange) | "mauvais" (rouge)</summary>
+        /// <summary>"bon" | "usage" | "mauvais", ou vide si l'élément n'est pas noté.</summary>
         public string etat;
         /// <summary>En mode Comparer, l'élément passe progressivement au rouge.</summary>
         public bool degrade;
@@ -70,7 +69,7 @@ namespace AGL3D.Bridge
     }
 
     [Serializable]
-    public class ControleLapinPayload
+    public class RabbitControlPayload
     {
         /// <summary>Vrai : le lapin se pilote au clavier et la caméra le suit.</summary>
         public bool actif;

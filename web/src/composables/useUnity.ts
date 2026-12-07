@@ -22,11 +22,7 @@ export interface UseUnityOptions {
   compressedExt?: string
   /** Appelé pour chaque message Unity → Vue. */
   onMessage?: (message: UnityToVueMessage) => void
-  /**
-   * Délai d'attente de `ready` après le démarrage du build, en millisecondes. Il ne
-   * compte que le temps où la page s'affiche : dans un onglet en arrière-plan, Unity
-   * est à l'arrêt et le délai aussi.
-   */
+  /** Délai d'attente de `ready`, en ms d'affichage de la page (un onglet caché ne compte pas). */
   readyTimeout?: number
 }
 
@@ -35,9 +31,8 @@ const BRIDGE_OBJECT = 'WebBridge'
 const BRIDGE_METHOD = 'Receive'
 
 /**
- * Charge le build Unity WebGL dans `canvas` et expose le pont de messages.
- * Les messages envoyés avant `ready` sont mis en attente, puis envoyés dans l'ordre
- * dès que Unity est chargé et a envoyé `ready` (docs/contrat-messages.md, Démarrage).
+ * Charge le build Unity WebGL dans `canvas` et expose le pont de messages. Les messages
+ * envoyés avant `ready` partent dans l'ordre dès que Unity est prêt.
  */
 export function useUnity(canvas: Ref<HTMLCanvasElement | null>, options: UseUnityOptions = {}) {
   const {
@@ -50,14 +45,13 @@ export function useUnity(canvas: Ref<HTMLCanvasElement | null>, options: UseUnit
 
   const instance = shallowRef<UnityInstance | null>(null)
   const progress = ref(0)
-  const isLoaded = ref(false)
   const error = shallowRef<ErreurChargement | null>(null)
   /** Vrai quand Unity a envoyé `ready` : les messages partent directement. */
   const isReady = ref(false)
 
   /** Messages JSON en attente de `ready`, dans l'ordre d'envoi. */
   let pending: string[] = []
-  /** Boucle d'images qui signale un build démarré mais muet (pas de `ready`). */
+  /** Boucle d'images qui compte l'attente de `ready`. */
   let attenteReady: number | undefined
 
   function send<T extends VueToUnityType>(type: T, payload: VueToUnityPayloads[T]): void {
@@ -69,10 +63,7 @@ export function useUnity(canvas: Ref<HTMLCanvasElement | null>, options: UseUnit
     instance.value.SendMessage(BRIDGE_OBJECT, BRIDGE_METHOD, json)
   }
 
-  /**
-   * Envoie les messages en attente. `ready` peut arriver avant la fin de
-   * `createUnityInstance` : on attend donc d'avoir à la fois l'instance et `ready`.
-   */
+  /** Envoie les messages en attente, une fois l'instance créée et `ready` reçu. */
   function flush(): void {
     const current = instance.value
     if (!current || !isReady.value) return
@@ -86,23 +77,17 @@ export function useUnity(canvas: Ref<HTMLCanvasElement | null>, options: UseUnit
     if (message.type === 'ready') {
       isReady.value = true
       arreterAttente()
-      // Les messages en attente partent avant ceux que onMessage enverra en réponse.
       flush()
     }
     onMessage?.(message)
   }
 
-  /**
-   * Signale une maquette muette si `ready` n'arrive pas après `readyTimeout` ms
-   * d'affichage. Le temps est compté image par image : un onglet en arrière-plan ne
-   * dessine pas d'images, Unity n'y tourne pas, et le délai ne doit pas avancer.
-   */
+  /** Signale une maquette muette si `ready` n'arrive pas après `readyTimeout` ms d'affichage. */
   function attendreReady(): void {
     let ecoule = 0
     let precedent = performance.now()
     const image = (maintenant: number) => {
       if (isReady.value) return
-      // Une longue pause entre deux images (onglet repris) ne compte presque pas.
       ecoule += Math.min(maintenant - precedent, 250)
       precedent = maintenant
       if (ecoule < readyTimeout) {
@@ -158,7 +143,7 @@ export function useUnity(canvas: Ref<HTMLCanvasElement | null>, options: UseUnit
           codeUrl: `${buildUrl}/${buildName}.wasm${compressedExt}`,
           companyName: 'AGL3D',
           productName: 'AGL3D',
-          // Sans ce rappel, Unity affiche ses propres bandeaux par-dessus la page.
+          // Les avertissements Unity vont dans la console, pas sur la page.
           showBanner: (message, type) => {
             if (type === 'error') console.error('[Unity]', message)
             else console.warn('[Unity]', message)
@@ -166,7 +151,6 @@ export function useUnity(canvas: Ref<HTMLCanvasElement | null>, options: UseUnit
         },
         (p) => (progress.value = p),
       )
-      isLoaded.value = true
       flush()
       if (!isReady.value) attendreReady()
     } catch (e) {
@@ -180,11 +164,10 @@ export function useUnity(canvas: Ref<HTMLCanvasElement | null>, options: UseUnit
     canvas.value?.removeEventListener(UNITY_EVENT, handleEvent)
     const current = instance.value
     instance.value = null
-    isLoaded.value = false
     isReady.value = false
     pending = []
     await current?.Quit()
   })
 
-  return { instance, progress, isLoaded, isReady, error, send }
+  return { progress, isReady, error, send }
 }

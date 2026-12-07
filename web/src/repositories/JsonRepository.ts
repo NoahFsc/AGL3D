@@ -59,12 +59,8 @@ export class JsonRepository implements EdlRepository {
     try {
       this.storage?.removeItem(STORAGE_PREFIX + dossierId)
     } catch {
-      // Rien à faire : la copie en mémoire est déjà vidée.
+      // Stockage indisponible : la copie en mémoire suffit.
     }
-  }
-
-  photoUrl(dossierId: string, photo: string): string {
-    return `${this.baseUrl}/${encodeURIComponent(dossierId)}/${photo}`
   }
 
   private async fetchDossier(dossierId: string): Promise<Dossier> {
@@ -95,8 +91,7 @@ export class JsonRepository implements EdlRepository {
       try {
         return validerEdls(JSON.parse(raw), `localStorage "${key}"`)
       } catch (e) {
-        // Contenu abîmé ou d'une ancienne version : on l'ignore, le prochain
-        // enregistrement le remplacera.
+        // Contenu illisible : le prochain enregistrement le remplace.
         console.warn('[JsonRepository] Constats du navigateur ignorés', e)
       }
     }

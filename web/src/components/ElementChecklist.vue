@@ -1,11 +1,9 @@
 <script setup lang="ts">
-/**
- * Liste des éléments de l'état des lieux en cours, rangés par pièce : ce qui est noté,
- * avec son état, et ce qui reste à noter. Un clic sur une ligne émet `ouvrir` pour
- * ouvrir la fiche de l'élément.
- */
+/** Éléments de l'état des lieux en cours, par pièce : notés ou à noter. */
 import { computed } from 'vue'
-import type { Constat, Element, ElementKey, Etat, Piece, TypeEdl } from '@/types/edl'
+import IconeLucide from '@/components/IconeLucide.vue'
+import type { Constat, Element, ElementKey, Piece, TypeEdl } from '@/types/edl'
+import { BADGES_ETAT, formaterReleve } from '@/utils/etats'
 
 const props = defineProps<{
   type: TypeEdl
@@ -17,12 +15,6 @@ const props = defineProps<{
 }>()
 
 const emit = defineEmits<{ ouvrir: [key: ElementKey] }>()
-
-const ETATS: Record<Etat, { label: string; classes: string }> = {
-  bon: { label: 'Bon', classes: 'bg-bon-100 text-bon-500' },
-  usage: { label: 'Usage', classes: 'bg-usage-100 text-usage-500' },
-  mauvais: { label: 'Mauvais', classes: 'bg-mauvais-100 text-mauvais-500' },
-}
 
 const parElement = computed(() => new Map(props.constats.map((c) => [c.elementKey, c])))
 
@@ -40,12 +32,6 @@ const groupes = computed(() =>
 const total = computed(() => props.elements.length)
 const notes = computed(() => props.elements.filter((e) => parElement.value.has(e.key)).length)
 const complet = computed(() => total.value > 0 && notes.value === total.value)
-
-function formaterIndex(constat: Constat): string {
-  const releve = constat.releve
-  if (!releve) return ''
-  return `${releve.valeur.toLocaleString('fr-FR', { maximumFractionDigits: 3 })} ${releve.unite}`
-}
 </script>
 
 <template>
@@ -58,21 +44,7 @@ function formaterIndex(constat: Constat): string {
         {{ type === 'entree' ? 'Entrée' : 'Sortie' }}&nbsp;: éléments
       </h2>
       <p v-if="complet" class="flex items-center gap-2 font-semibold text-bon-500">
-        <!-- Lucide « circle-check » -->
-        <svg
-          width="20"
-          height="20"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          aria-hidden="true"
-        >
-          <circle cx="12" cy="12" r="10" />
-          <path d="m9 12 2 2 4-4" />
-        </svg>
+        <IconeLucide nom="circle-check" />
         Tous les éléments sont notés
       </p>
       <p v-else class="text-neutrals-200">
@@ -111,47 +83,23 @@ function formaterIndex(constat: Constat): string {
             :aria-current="selection === element.key ? 'true' : undefined"
             @click="emit('ouvrir', element.key)"
           >
-            <!-- Lucide « circle-check » (noté) ou « circle-dashed » (à noter) -->
-            <svg
+            <IconeLucide
+              :nom="constat ? 'circle-check' : 'circle-dashed'"
               class="shrink-0"
               :class="constat ? 'text-primary-300' : 'text-neutrals-200'"
-              width="20"
-              height="20"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              aria-hidden="true"
-            >
-              <template v-if="constat">
-                <circle cx="12" cy="12" r="10" />
-                <path d="m9 12 2 2 4-4" />
-              </template>
-              <template v-else>
-                <path d="M10.1 2.182a10 10 0 0 1 3.8 0" />
-                <path d="M13.9 21.818a10 10 0 0 1-3.8 0" />
-                <path d="M17.609 3.721a10 10 0 0 1 2.69 2.7" />
-                <path d="M2.182 13.9a10 10 0 0 1 0-3.8" />
-                <path d="M20.279 17.609a10 10 0 0 1-2.7 2.69" />
-                <path d="M21.818 10.1a10 10 0 0 1 0 3.8" />
-                <path d="M3.721 6.391a10 10 0 0 1 2.7-2.69" />
-                <path d="M6.391 20.279a10 10 0 0 1-2.69-2.7" />
-              </template>
-            </svg>
+            />
             <span class="min-w-0 flex-1">
               <span class="block truncate">{{ element.label }}</span>
               <span v-if="constat?.releve" class="block text-caption text-neutrals-200">
-                Index {{ formaterIndex(constat) }}
+                Index {{ formaterReleve(constat.releve) }}
               </span>
             </span>
             <span
               v-if="constat"
               class="shrink-0 rounded-full px-2 py-0.5 text-caption font-semibold"
-              :class="ETATS[constat.etat].classes"
+              :class="BADGES_ETAT[constat.etat].classes"
             >
-              {{ ETATS[constat.etat].label }}
+              {{ BADGES_ETAT[constat.etat].label }}
             </span>
             <span v-else class="shrink-0 text-caption text-neutrals-200">À noter</span>
           </button>

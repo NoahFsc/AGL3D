@@ -1,23 +1,21 @@
 <script setup lang="ts">
 /**
- * Fiche d'un compteur (tâche B6) : la fiche d'élément, avec en plus la saisie de
- * l'index. À la sortie, elle rappelle l'index de l'entrée et calcule la consommation.
- * Émet `valider` avec l'état, le commentaire et le relevé.
+ * Fiche d'un compteur : la fiche d'élément avec la saisie de l'index. À la sortie, elle
+ * rappelle l'index d'entrée et calcule la consommation.
  */
 import { computed, ref, watch } from 'vue'
 import ElementCard, { type SaisieConstat } from '@/components/ElementCard.vue'
 import type { Element, Releve, TypeEdl } from '@/types/edl'
+import { formaterDate, formaterNombre } from '@/utils/etats'
 
 const props = defineProps<{
   element: Element
   piece: string
   constat?: SaisieConstat | null
   x: number
-  /** État des lieux en cours. */
   type: TypeEdl
-  /** Relevé de l'entrée, pour calculer la consommation à la sortie. */
+  /** Relevé de l'entrée, pour la consommation à la sortie. */
   releveEntree?: Releve | null
-  /** Date ISO de l'état des lieux d'entrée. */
   dateEntree?: string | null
 }>()
 
@@ -57,12 +55,8 @@ const consommation = computed(() => {
 })
 
 function formater(valeur: number): string {
-  const nombre = valeur.toLocaleString('fr-FR', { maximumFractionDigits: 3 })
+  const nombre = formaterNombre(valeur)
   return unite.value ? `${nombre} ${unite.value}` : nombre
-}
-
-function formaterDate(iso: string): string {
-  return new Date(`${iso}T00:00:00`).toLocaleDateString('fr-FR')
 }
 
 function valider(s: SaisieConstat) {
@@ -84,7 +78,9 @@ function valider(s: SaisieConstat) {
     @fermer="emit('fermer')"
   >
     <label class="flex flex-col gap-2">
-      <span class="font-semibold">Index {{ type === 'entree' ? "à l'entrée" : 'à la sortie' }}</span>
+      <span class="font-semibold"
+        >Index {{ type === 'entree' ? "à l'entrée" : 'à la sortie' }}</span
+      >
       <span class="flex items-center gap-2">
         <input
           v-model="saisie"
@@ -103,7 +99,11 @@ function valider(s: SaisieConstat) {
         />
         <span v-if="unite" class="shrink-0 font-semibold">{{ unite }}</span>
       </span>
-      <span id="index-aide" class="text-caption" :class="indexInvalide ? 'text-mauvais-500' : 'text-neutrals-200'">
+      <span
+        id="index-aide"
+        class="text-caption"
+        :class="indexInvalide ? 'text-mauvais-500' : 'text-neutrals-200'"
+      >
         <template v-if="indexInvalide">Chiffres seulement, avec une virgule si besoin.</template>
         <template v-else-if="type === 'sortie' && releveEntree">
           À l'entrée{{ dateEntree ? ` (${formaterDate(dateEntree)})` : '' }}&nbsp;:

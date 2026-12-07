@@ -1,7 +1,4 @@
-/**
- * Erreurs de chargement du build Unity, classées pour afficher un message utile
- * (tâche B8). Le message technique d'origine reste dans `message`.
- */
+/** Erreurs de chargement du build Unity, classées pour afficher un message adapté. */
 export type TypeErreurChargement =
   /** Le navigateur ne gère pas WebGL : réessayer ne sert à rien. */
   | 'webgl'
@@ -60,8 +57,7 @@ export function classerErreur(erreur: unknown): ErreurChargement {
 export async function diagnostiquerScript(url: string): Promise<ErreurChargement> {
   try {
     const reponse = await fetch(url, { method: 'HEAD', cache: 'no-store' })
-    // Un serveur d'application (Vite en dev, par exemple) renvoie sa page HTML à la
-    // place d'un fichier absent : c'est aussi un fichier introuvable.
+    // Une page HTML à la place du fichier veut dire qu'il est absent.
     const html = reponse.headers.get('content-type')?.includes('text/html') ?? false
     if (reponse.status === 404 || html) {
       return new ErreurChargement(

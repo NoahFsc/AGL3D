@@ -1,9 +1,7 @@
 <script setup lang="ts">
-/**
- * Affiche le build Unity dans un canvas, avec un écran de chargement jusqu'à `ready`
- * et un message d'erreur compréhensible si le build ne démarre pas (tâche B8).
- */
+/** Build Unity dans un canvas, avec un écran de chargement et un message d'erreur clair. */
 import { computed, ref } from 'vue'
+import IconeLucide from '@/components/IconeLucide.vue'
 import { useUnity } from '@/composables/useUnity'
 import type { TypeErreurChargement } from '@/composables/erreurChargement'
 import type { UnityToVueMessage } from '@/types/bridge'
@@ -21,7 +19,7 @@ function focus() {
   canvas.value?.focus({ preventScroll: true })
 }
 
-defineExpose({ send, isReady, focus })
+defineExpose({ send, focus })
 
 /** Unity rapporte 0,9 à la fin du téléchargement, puis 1 quand il démarre. */
 const etape = computed(() =>
@@ -29,37 +27,35 @@ const etape = computed(() =>
 )
 const pourcentage = computed(() => Math.round(progress.value * 100))
 
-const MESSAGES: Record<
-  TypeErreurChargement,
-  { titre: string; texte: string; reessayer: boolean }
-> = {
-  webgl: {
-    titre: 'Votre navigateur ne peut pas afficher la maquette',
-    texte:
-      "Ouvrez cette page avec une version récente de Chrome, Firefox, Edge ou Safari. Si c'est déjà le cas, vérifiez que l'accélération matérielle est activée.",
-    reessayer: false,
-  },
-  introuvable: {
-    titre: "La maquette n'est pas disponible",
-    texte: "Ses fichiers sont absents du site. Prévenez l'équipe qui gère l'application.",
-    reessayer: true,
-  },
-  reseau: {
-    titre: 'Le téléchargement a été interrompu',
-    texte: 'Vérifiez votre connexion à internet, puis réessayez.',
-    reessayer: true,
-  },
-  muet: {
-    titre: 'La maquette ne répond pas',
-    texte: "Elle s'est chargée mais n'a pas démarré. Réessayez.",
-    reessayer: true,
-  },
-  inconnu: {
-    titre: "La maquette n'a pas pu démarrer",
-    texte: "Réessayez. Si le problème continue, prévenez l'équipe qui gère l'application.",
-    reessayer: true,
-  },
-}
+const MESSAGES: Record<TypeErreurChargement, { titre: string; texte: string; reessayer: boolean }> =
+  {
+    webgl: {
+      titre: 'Votre navigateur ne peut pas afficher la maquette',
+      texte:
+        "Ouvrez cette page avec une version récente de Chrome, Firefox, Edge ou Safari. Si c'est déjà le cas, vérifiez que l'accélération matérielle est activée.",
+      reessayer: false,
+    },
+    introuvable: {
+      titre: "La maquette n'est pas disponible",
+      texte: "Ses fichiers sont absents du site. Prévenez l'équipe qui gère l'application.",
+      reessayer: true,
+    },
+    reseau: {
+      titre: 'Le téléchargement a été interrompu',
+      texte: 'Vérifiez votre connexion à internet, puis réessayez.',
+      reessayer: true,
+    },
+    muet: {
+      titre: 'La maquette ne répond pas',
+      texte: "Elle s'est chargée mais n'a pas démarré. Réessayez.",
+      reessayer: true,
+    },
+    inconnu: {
+      titre: "La maquette n'a pas pu démarrer",
+      texte: "Réessayez. Si le problème continue, prévenez l'équipe qui gère l'application.",
+      reessayer: true,
+    },
+  }
 
 const messageErreur = computed(() => (error.value ? MESSAGES[error.value.type] : null))
 
@@ -71,9 +67,13 @@ function reessayer() {
 
 <template>
   <div class="viewer relative aspect-video w-full bg-white">
-    <!-- Le canvas doit exister dès le montage : useUnity le lit dans onMounted.
-         Unity exige un id : il retrouve le canvas avec querySelector('#<id>'). -->
-    <canvas id="unity-canvas" ref="canvas" class="block size-full outline-none" tabindex="-1"></canvas>
+    <!-- Unity retrouve le canvas par son id. -->
+    <canvas
+      id="unity-canvas"
+      ref="canvas"
+      class="block size-full outline-none"
+      tabindex="-1"
+    ></canvas>
 
     <div
       v-if="error && messageErreur"
@@ -85,21 +85,7 @@ function reessayer() {
           class="inline-flex size-12 items-center justify-center rounded-full bg-mauvais-100 text-mauvais-500"
           aria-hidden="true"
         >
-          <!-- Lucide « circle-alert » -->
-          <svg
-            width="24"
-            height="24"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-          >
-            <circle cx="12" cy="12" r="10" />
-            <path d="M12 8v4" />
-            <path d="M12 16h.01" />
-          </svg>
+          <IconeLucide nom="circle-alert" :taille="24" />
         </span>
         <h2 class="text-h3 font-semibold text-balance">{{ messageErreur.titre }}</h2>
         <p class="text-balance text-neutrals-200">{{ messageErreur.texte }}</p>

@@ -1,10 +1,7 @@
 # Contrat de messages entre Vue et Unity
 
-Ce document décrit les messages que la page Vue et le build Unity WebGL s'envoient.
-Il fait référence. Pour changer un message, on modifie d'abord ce fichier dans une PR
-relue par les deux autres membres du groupe, puis le code des deux côtés.
-
-Le code qui implémente le contrat se trouve dans ces fichiers :
+La page Vue et le build Unity WebGL échangent des messages JSON. Ce document les décrit ;
+le code qui les implémente se trouve dans ces fichiers :
 
 | Côté  | Fichier                                                                     |
 | ----- | --------------------------------------------------------------------------- |
@@ -55,8 +52,8 @@ vue d'ensemble de l'appartement.
 
 L'état d'un élément vaut `bon`, `usage` ou `mauvais`. Unity colore le repère en vert,
 orange ou rouge. Dans `setPoints`, un état vide signale un élément pas encore noté : son
-repère est gris. Les repères des compteurs restent bleus quel que soit leur état. Le survol d'un élément utilise une autre couleur, pour ne pas le
-confondre avec un état.
+repère est gris. Les repères des compteurs restent bleus quel que soit leur état. Le
+survol d'un élément utilise une autre couleur, pour ne pas le confondre avec un état.
 
 Le mode vaut `accueil`, `entree`, `sortie` ou `comparer`. En mode `accueil`, la caméra
 montre tout l'appartement et la maquette tourne lentement.
@@ -89,7 +86,7 @@ manquent d'un côté ou de l'autre.
 | `focusRoom`    | `{ room: string }`, une clé de pièce ou `"overview"`      | Déplace la caméra vers la pièce en environ une seconde, puis envoie `roomChanged`. |
 | `focusElement` | `{ key: string }`                                         | Rapproche la caméra de l'élément. Sert à la liste des défauts en mode Comparer. |
 | `select`       | `{ key: string \| null }`                                 | Met l'élément en surbrillance. `null` ou une chaîne vide retire la sélection, par exemple quand l'utilisateur ferme la fiche avec Échap. Unity n'envoie pas `pointSelected` en réponse, pour éviter une boucle. |
-| `controleLapin` | `{ actif: boolean }`                                     | Avec `true`, le lapin se pilote au clavier (Z/W ou flèche haut pour avancer, S ou flèche bas pour reculer, Q/A et D ou flèches gauche et droite pour tourner, Maj pour courir, Espace pour sauter) et la caméra le suit, vue de dessus. Avec `false`, le lapin reprend sa balade et la caméra cesse de le suivre : Vue envoie ensuite `focusRoom` pour la replacer. Le canvas doit avoir le focus pour recevoir le clavier. |
+| `controleLapin` | `{ actif: boolean }`                                     | Avec `true`, le lapin se pilote au clavier (Z/W ou flèche haut pour avancer, S ou flèche bas pour reculer, Q/A et D ou flèches gauche et droite pour tourner, Maj pour courir, Espace pour sauter) et la caméra le suit, juste derrière lui. Avec `false`, le lapin reprend sa balade et la caméra cesse de le suivre : Vue envoie ensuite `focusRoom` pour la replacer. Le canvas doit avoir le focus pour recevoir le clavier. |
 
 Exemples :
 
@@ -108,7 +105,7 @@ Exemples :
 | Type            | Contenu                                  | Quand Unity l'envoie |
 | --------------- | ---------------------------------------- | -------------------- |
 | `ready`         | `{ keys: string[] }`                     | Une seule fois, au démarrage de `WebBridge`, avec les clés de tous les `InspectableElement` actifs. |
-| `pointSelected` | `{ key: string, x: number, y: number }`  | Quand l'utilisateur clique sur un élément ou sur son repère. Unity rapproche aussi la caméra de l'élément. |
+| `pointSelected` | `{ key: string, x: number, y: number }`  | Quand l'utilisateur clique sur un élément ou sur son repère. |
 | `deselected`    | `{}`                                     | Quand l'utilisateur clique dans le vide. Vue ferme la fiche. |
 | `roomChanged`   | `{ room: string }`                       | Quand la caméra a fini de se déplacer, après un `focusRoom` ou quand l'utilisateur change de pièce en naviguant librement. |
 
@@ -122,7 +119,6 @@ Exemple :
 
 ## Modifier le contrat
 
-1. Ouvrez une PR qui modifie ce fichier, `bridge.ts` et `BridgeMessages.cs` ensemble.
-2. Ajouter un message ou un champ optionnel ne casse pas l'autre côté.
-3. Renommer ou supprimer un message ou un champ casse l'autre côté. Prévenez l'équipe
-   et mettez à jour Vue et Unity dans la même PR.
+Un changement de message touche ensemble ce fichier, `bridge.ts` et `BridgeMessages.cs`.
+Ajouter un message ou un champ optionnel ne casse pas l'autre côté ; renommer ou supprimer
+le casse, et demande de mettre à jour Vue et Unity en même temps.
