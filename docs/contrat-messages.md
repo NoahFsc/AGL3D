@@ -89,6 +89,7 @@ manquent d'un côté ou de l'autre.
 | `focusRoom`    | `{ room: string }`, une clé de pièce ou `"overview"`      | Déplace la caméra vers la pièce en environ une seconde, puis envoie `roomChanged`. |
 | `focusElement` | `{ key: string }`                                         | Rapproche la caméra de l'élément. Sert à la liste des défauts en mode Comparer. |
 | `select`       | `{ key: string \| null }`                                 | Met l'élément en surbrillance. `null` ou une chaîne vide retire la sélection, par exemple quand l'utilisateur ferme la fiche avec Échap. Unity n'envoie pas `pointSelected` en réponse, pour éviter une boucle. |
+| `controleLapin` | `{ actif: boolean }`                                     | Avec `true`, le lapin se pilote au clavier (Z/W ou flèche haut pour avancer, S ou flèche bas pour reculer, Q/A et D ou flèches gauche et droite pour tourner, Maj pour courir, Espace pour sauter) et la caméra le suit, vue de dessus. Avec `false`, le lapin reprend sa balade et la caméra cesse de le suivre : Vue envoie ensuite `focusRoom` pour la replacer. Le canvas doit avoir le focus pour recevoir le clavier. |
 
 Exemples :
 

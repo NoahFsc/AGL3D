@@ -32,3 +32,6 @@ Desktop.ini
 *.user
 *.userprefs
 .vscode/
+
+# Projet perso sans rapport avec AGL3D.
+/pactify-macos/

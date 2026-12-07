@@ -27,6 +27,7 @@ namespace AGL3D.Bridge
         public event Action<FocusRoomPayload> FocusRoomReceived;
         public event Action<FocusElementPayload> FocusElementReceived;
         public event Action<SelectPayload> SelectReceived;
+        public event Action<ControleLapinPayload> ControleLapinReceived;
 
 #if UNITY_WEBGL && !UNITY_EDITOR
         [DllImport("__Internal")]
@@ -92,6 +93,7 @@ namespace AGL3D.Bridge
                 case "focusRoom": Dispatch(json, FocusRoomReceived); break;
                 case "focusElement": Dispatch(json, FocusElementReceived); break;
                 case "select": Dispatch(json, SelectReceived); break;
+                case "controleLapin": Dispatch(json, ControleLapinReceived); break;
                 default:
                     Debug.LogWarning($"[WebBridge] Type de message inconnu : \"{header?.type}\"");
                     break;

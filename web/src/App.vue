@@ -8,6 +8,7 @@ import DefectList from '@/components/DefectList.vue'
 import ElementCard, { type SaisieConstat } from '@/components/ElementCard.vue'
 import ElementChecklist from '@/components/ElementChecklist.vue'
 import type { ModeChoisi } from '@/components/HomeScreen.vue'
+import LapinButton from '@/components/LapinButton.vue'
 import MeterCard from '@/components/MeterCard.vue'
 import ModeSwitch from '@/components/ModeSwitch.vue'
 import RoomButtons from '@/components/RoomButtons.vue'
@@ -74,6 +75,7 @@ function envoyerMode() {
  * ou à `ready`. La caméra ne bouge pas : seuls les boutons de pièce la déplacent.
  */
 function choisir(nouveauMode: ModeChoisi) {
+  arreterPilotage()
   selection.value = null
   mode.value = nouveauMode
   if (!unityPret.value) return
@@ -148,6 +150,7 @@ const sectionMaquette = ref<HTMLElement | null>(null)
  */
 function ouvrirDepuisListe(key: ElementKey) {
   if (!ficheAutorisee.value) return
+  arreterPilotage()
   selection.value = { key, x: 0 }
   viewer.value?.send('select', { key })
   viewer.value?.send('focusElement', { key })
@@ -220,6 +223,7 @@ async function toutEffacer() {
   if (!window.confirm('Effacer tous les constats enregistrés sur cet appareil ?')) return
   await edlRepository.reset(DOSSIER_ID)
   edls.value = []
+  arreterPilotage()
   mode.value = 'accueil'
   apresChangementEdls()
   afficherMessage('Constats effacés.')
@@ -284,7 +288,33 @@ function envoyerPoints() {
 
 /** Déplace la caméra vers une pièce ; Unity répond par `roomChanged` à l'arrivée. */
 function allerDans(room: CibleCamera) {
+  arreterPilotage()
   viewer.value?.send('focusRoom', { room })
+}
+
+/* --------------------------- Pilotage du lapin --------------------------- */
+
+/** Vrai quand le lapin se pilote au clavier, caméra en vue de dessus. */
+const lapinPilote = ref(false)
+
+/** Prend le contrôle du lapin, ou le rend et ramène la vue d'ensemble. */
+function basculerLapin() {
+  if (lapinPilote.value) {
+    arreterPilotage()
+    viewer.value?.send('focusRoom', { room: 'overview' })
+    return
+  }
+  lapinPilote.value = true
+  viewer.value?.send('controleLapin', { actif: true })
+  // Le clavier va à Unity seulement quand le canvas a le focus.
+  viewer.value?.focus()
+}
+
+/** Rend la main sur le lapin sans bouger la caméra (une autre action va la placer). */
+function arreterPilotage() {
+  if (!lapinPilote.value) return
+  lapinPilote.value = false
+  viewer.value?.send('controleLapin', { actif: false })
 }
 
 /**
@@ -363,8 +393,11 @@ function onMessage(message: UnityToVueMessage) {
           v-if="unityPret && mode !== 'accueil'"
           :pieces="pieces"
           :courante="pieceCourante"
+          :aucune="lapinPilote"
           @focus="allerDans"
-        />
+        >
+          <LapinButton :actif="lapinPilote" @basculer="basculerLapin" />
+        </RoomButtons>
         <ComparisonCard
           v-if="elementSelectionne && mode === 'comparer'"
           :element="elementSelectionne"

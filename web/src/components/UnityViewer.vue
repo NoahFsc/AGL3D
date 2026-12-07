@@ -16,7 +16,12 @@ const { progress, isReady, error, send } = useUnity(canvas, {
   onMessage: (message) => emit('message', message),
 })
 
-defineExpose({ send, isReady })
+/** Donne le focus au canvas, pour que le clavier aille à Unity. */
+function focus() {
+  canvas.value?.focus({ preventScroll: true })
+}
+
+defineExpose({ send, isReady, focus })
 
 /** Unity rapporte 0,9 à la fin du téléchargement, puis 1 quand il démarre. */
 const etape = computed(() =>
@@ -68,7 +73,7 @@ function reessayer() {
   <div class="viewer relative aspect-video w-full bg-white">
     <!-- Le canvas doit exister dès le montage : useUnity le lit dans onMounted.
          Unity exige un id : il retrouve le canvas avec querySelector('#<id>'). -->
-    <canvas id="unity-canvas" ref="canvas" class="block size-full" tabindex="-1"></canvas>
+    <canvas id="unity-canvas" ref="canvas" class="block size-full outline-none" tabindex="-1"></canvas>
 
     <div
       v-if="error && messageErreur"

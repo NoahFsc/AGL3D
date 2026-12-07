@@ -32,6 +32,8 @@ export interface VueToUnityPayloads {
   focusRoom: { room: CibleCamera }
   focusElement: { key: ElementKey }
   select: { key: ElementKey | null }
+  /** Pilotage du lapin au clavier, caméra en vue de dessus. */
+  controleLapin: { actif: boolean }
 }
 
 export type VueToUnityType = keyof VueToUnityPayloads
