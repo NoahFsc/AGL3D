@@ -5,54 +5,66 @@ using UnityEngine;
 namespace AGL3D
 {
     /// <summary>
-    /// Instances des prefabs du catalogue pour un logement construit. Le modèle est rangé sous
-    /// une racine placée au point d'ancrage : centre de l'emprise pour un objet libre, face du
-    /// mur pour un objet mural. Ses composants de démo (clé, colliders) sont retirés ; la racine
-    /// reçoit la clé du plan et un collider qui l'englobe, ou rien pour un aperçu.
+    /// Instances des prefabs du catalogue, sous une racine placée au point d'ancrage : centre de
+    /// l'emprise pour un objet libre, face du mur pour un objet mural.
     /// </summary>
     public static class PlanModels
     {
-        /// <summary>Épaisseur des murs générés, en mètres.</summary>
         public const float WallThickness = 0.08f;
 
         /// <summary>Profondeur maximale d'une porte ou d'une fenêtre, centrée dans le mur.</summary>
         private const float ThroughWallDepth = WallThickness + 0.02f;
 
         /// <summary>
-        /// Boîte occupée par un objet du type <paramref name="entry"/> posé en (x, z) avec cette
-        /// rotation, dans le repère du logement. Les rotations sont des quarts de tour : la boîte
-        /// est exacte. <paramref name="wallDepth"/> l'étend dans l'épaisseur du mur, pour comparer
-        /// deux objets muraux.
+        /// Boîte occupée par un objet posé, dans le repère du logement. <paramref name="wallDepth"/>
+        /// l'étend dans l'épaisseur du mur, pour comparer deux objets muraux.
         /// </summary>
-        public static Bounds Footprint(PlanCatalog.Entry entry, float x, float z, float rotation, bool wallDepth = false)
+        public static Bounds Footprint(PlanCatalog.Entry entry, float x, float z, float rotation,
+            bool wallDepth = false)
         {
             var limits = LimitsOf(entry);
+            return Place(limits, x, z, rotation, wallDepth);
+        }
+
+        /// <summary>Trou à découper dans le mur : le cadre, sans l'appui de fenêtre.</summary>
+        public static Bounds OpeningFootprint(PlanCatalog.Entry entry, float x, float z, float rotation)
+        {
+            LimitsOf(entry);
+            return Place(OpeningCache[entry], x, z, rotation, false);
+        }
+
+        private static Bounds Place(Bounds limits, float x, float z, float rotation, bool wallDepth)
+        {
             if (wallDepth)
             {
                 // Du milieu du mur jusqu'à 10 cm devant lui au moins : une fenêtre (dans le mur)
                 // et un compteur (devant) se recoupent s'ils se recouvrent le long du mur.
                 float back = Mathf.Min(limits.min.z, -WallThickness / 2f);
                 float front = Mathf.Max(limits.max.z, 0.1f);
-                limits.SetMinMax(new Vector3(limits.min.x, limits.min.y, back), new Vector3(limits.max.x, limits.max.y, front));
+                limits.SetMinMax(new Vector3(limits.min.x, limits.min.y, back),
+                    new Vector3(limits.max.x, limits.max.y, front));
             }
             var turn = Quaternion.Euler(0f, rotation, 0f);
             var anchor = new Vector3(x, 0f, z);
             var result = new Bounds(anchor + turn * limits.center, Vector3.zero);
-            for (int i = 0; i < 8; i++)
-            {
-                var corner = new Vector3((i & 1) == 0 ? limits.min.x : limits.max.x, (i & 2) == 0 ? limits.min.y : limits.max.y, (i & 4) == 0 ? limits.min.z : limits.max.z);
-                result.Encapsulate(anchor + turn * corner);
-            }
+            for (int i = 0; i < 8; i++) result.Encapsulate(anchor + turn * Corner(limits, i));
             return result;
         }
 
-        /// <summary>Limites de chaque modèle dans le repère de sa racine, mesurées une fois par type.</summary>
-        private static readonly Dictionary<PlanCatalog.Entry, Bounds> BoundsCache = new Dictionary<PlanCatalog.Entry, Bounds>();
+        /// <summary>Limites de chaque modèle, mesurées une fois par type.</summary>
+        private static readonly Dictionary<PlanCatalog.Entry, Bounds> BoundsCache =
+            new Dictionary<PlanCatalog.Entry, Bounds>();
+
+        /// <summary>Cadre des portes et fenêtres, sans leur appui.</summary>
+        private static readonly Dictionary<PlanCatalog.Entry, Bounds> OpeningCache =
+            new Dictionary<PlanCatalog.Entry, Bounds>();
+
+        /// <summary>Partie d'une fenêtre qui déborde du mur côté pièce, hors de la découpe.</summary>
+        private const string SillName = "Tablette";
 
         /// <summary>Parent inactif : les composants du modèle sont retirés avant tout OnEnable.</summary>
         private static Transform staging;
 
-        /// <summary>Objet inspectable, enfant de <paramref name="parent"/>, avec sa clé.</summary>
         public static GameObject CreateElement(PlanCatalog.Entry entry, Transform parent, string key)
         {
             var root = Build(entry, key, out var limits);
@@ -75,7 +87,7 @@ namespace AGL3D
             return root;
         }
 
-        /// <summary>Limites du modèle posé, dans le repère de sa racine (x le long du mur, z vers la pièce).</summary>
+        /// <summary>Limites du modèle posé, repère de sa racine : x le long du mur, z vers la pièce.</summary>
         public static Bounds LimitsOf(PlanCatalog.Entry entry)
         {
             if (BoundsCache.TryGetValue(entry, out var limits)) return limits;
@@ -105,16 +117,19 @@ namespace AGL3D
             Strip(model);
 
             var raw = LocalLimits(model.transform, root.transform);
-            // Porte et fenêtre taillées pour les murs de la démo : ramenées à l'épaisseur des
+            var frame = LocalLimits(model.transform, root.transform, SillName);
+            // Porte et fenêtre taillées pour les murs de la démo : cadre ramené à l'épaisseur des
             // murs construits, en dépassant d'un centimètre de chaque côté.
-            if (entry.wallMounted && entry.throughWall && raw.size.z > ThroughWallDepth)
+            if (entry.wallMounted && entry.throughWall && frame.size.z > ThroughWallDepth)
             {
-                model.transform.localScale = new Vector3(1f, 1f, ThroughWallDepth / raw.size.z);
+                model.transform.localScale = new Vector3(1f, 1f, ThroughWallDepth / frame.size.z);
                 raw = LocalLimits(model.transform, root.transform);
+                frame = LocalLimits(model.transform, root.transform, SillName);
             }
-            model.transform.localPosition = Offset(entry, raw);
+            model.transform.localPosition = Offset(entry, entry.throughWall ? frame : raw);
             limits = new Bounds(raw.center + model.transform.localPosition, raw.size);
             BoundsCache[entry] = limits;
+            OpeningCache[entry] = new Bounds(frame.center + model.transform.localPosition, frame.size);
             return root;
         }
 
@@ -129,10 +144,7 @@ namespace AGL3D
             return new Vector3(0f, 0f, -raw.min.z);
         }
 
-        /// <summary>
-        /// Retire la clé de démo, la surbrillance et les colliders du modèle, et masque son
-        /// étiquette de démo. Ordre imposé par RequireComponent.
-        /// </summary>
+        /// <summary>Retire les composants de démo du modèle, dans l'ordre imposé par RequireComponent.</summary>
         private static void Strip(GameObject model)
         {
             foreach (var c in model.GetComponentsInChildren<ElementHighlight>(true)) Object.DestroyImmediate(c);
@@ -145,18 +157,19 @@ namespace AGL3D
             }
         }
 
-        /// <summary>Limites des maillages de <paramref name="item"/>, dans le repère de <paramref name="frame"/>.</summary>
-        private static Bounds LocalLimits(Transform item, Transform frame)
+        /// <summary>Limites des maillages de <paramref name="item"/>, repère de <paramref name="frame"/>.</summary>
+        private static Bounds LocalLimits(Transform item, Transform frame, string skip = null)
         {
             bool first = true;
             var limits = new Bounds();
             foreach (var mf in item.GetComponentsInChildren<MeshFilter>(true))
             {
                 if (mf.sharedMesh == null || !mf.gameObject.activeSelf) continue;
+                if (skip != null && mf.name == skip) continue;
                 var b = mf.sharedMesh.bounds;
                 for (int i = 0; i < 8; i++)
                 {
-                    var corner = new Vector3((i & 1) == 0 ? b.min.x : b.max.x, (i & 2) == 0 ? b.min.y : b.max.y, (i & 4) == 0 ? b.min.z : b.max.z);
+                    var corner = Corner(b, i);
                     var p = frame.InverseTransformPoint(mf.transform.TransformPoint(corner));
                     if (first) { limits = new Bounds(p, Vector3.zero); first = false; }
                     else limits.Encapsulate(p);
@@ -165,5 +178,11 @@ namespace AGL3D
             if (first) limits = new Bounds(new Vector3(0f, 0.5f, 0f), Vector3.one * 0.3f);
             return limits;
         }
+
+        /// <summary>Coin <paramref name="i"/> (0 à 7) de la boîte.</summary>
+        private static Vector3 Corner(Bounds b, int i) => new Vector3(
+            (i & 1) == 0 ? b.min.x : b.max.x,
+            (i & 2) == 0 ? b.min.y : b.max.y,
+            (i & 4) == 0 ? b.min.z : b.max.z);
     }
 }

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /** Page d'état des lieux : la maquette 3D, les fiches et les listes d'éléments. */
-import { computed, onBeforeUnmount, onMounted, ref, toRaw } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import AglShell from '@/components/AglShell.vue'
 import ComparisonCard from '@/components/ComparisonCard.vue'
 import ComparisonList from '@/components/ComparisonList.vue'
@@ -18,40 +18,14 @@ import PlanEditeur from '@/components/PlanEditeur.vue'
 import CatalogueConstruction from '@/components/CatalogueConstruction.vue'
 import FicheConstruction from '@/components/FicheConstruction.vue'
 import { edlRepository, stockageActif } from '@/repositories'
+import { useConstruction } from '@/composables/useConstruction'
+import { useMessage } from '@/composables/useMessage'
+import { usePilotageLapin } from '@/composables/usePilotageLapin'
+import { usePleinEcran } from '@/composables/usePleinEcran'
 import { clesDegradees } from '@/utils/comparaison'
-import {
-  ajouterObjet,
-  deplacerObjet,
-  elementsDuPlan,
-  gabaritsDuCatalogue,
-  memesEmprises,
-  modifierObjet,
-  normaliserRotation,
-  pieceContenant,
-  pieceDeObjet,
-  supprimerObjet,
-} from '@/utils/plan'
-import type {
-  CatalogueItem,
-  CibleCamera,
-  ModeAffichage,
-  PointPayload,
-  Revetement,
-  UnityToVueMessage,
-  UnityToVuePayloads,
-} from '@/types/bridge'
-import type {
-  CategorieElement,
-  Constat,
-  Dossier,
-  Edl,
-  ElementKey,
-  Etat,
-  Logement,
-  PieceKey,
-  Plan,
-  TypeEdl,
-} from '@/types/edl'
+import { portesInterieures } from '@/utils/plan'
+import type { CibleCamera, ModeAffichage, PointPayload, UnityToVueMessage } from '@/types/bridge'
+import type { Constat, Dossier, Edl, ElementKey, Etat, Logement, Plan, TypeEdl } from '@/types/edl'
 
 /** Maquette de démo, servie en fichier statique. */
 const DEMO_ID = 'appart-demo'
@@ -100,6 +74,54 @@ const choixLogements = computed<ChoixLogement[]>(() => [
 /** Logement construit : il a un plan, des modes de construction et pas de lapin. */
 const plan = computed<Plan | null>(() => dossier.value?.plan ?? null)
 const estConstruit = computed(() => plan.value !== null)
+
+const { message, afficherMessage } = useMessage()
+const { lapinPilote, basculerLapin, arreterPilotage } = usePilotageLapin(viewer)
+
+const sectionMaquette = ref<HTMLElement | null>(null)
+
+function montrerMaquette() {
+  sectionMaquette.value?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+}
+
+const {
+  catalogue,
+  gabarits,
+  revetements,
+  pieceDuPlan,
+  pose,
+  selectionConstruction,
+  objetSelectionne,
+  pieceObjetSelectionne,
+  objetMural,
+  recevoirCatalogue,
+  doitRecadrer,
+  choisirDansCatalogue,
+  annulerPose,
+  surPose,
+  ouvrirFicheConstruction,
+  ouvrirObjetDuPlan,
+  fermerFicheConstruction,
+  renommerObjet,
+  changerCategorie,
+  pivoterObjet,
+  deplacerObjetSelectionne,
+  supprimerObjetSelectionne,
+  modifierPlan,
+} = useConstruction({
+  dossier,
+  plan,
+  edls,
+  mode,
+  viewer,
+  afficherMessage,
+  envoyerPlan,
+  montrerMaquette,
+})
+
+/** Cadre de la 3D et de ses boutons, mis en plein écran avec eux. */
+const cadre3d = ref<HTMLElement | null>(null)
+const { pleinEcran, basculerPleinEcran } = usePleinEcran(cadre3d)
 
 function lirePreference(): string | null {
   try {
@@ -271,8 +293,6 @@ function ouvrirFiche(key: ElementKey, x: number) {
   selection.value = { key, x }
 }
 
-const sectionMaquette = ref<HTMLElement | null>(null)
-
 /** Ouvre la fiche d'un élément de la liste : la 3D le sélectionne et la caméra s'en approche. */
 function ouvrirDepuisListe(key: ElementKey) {
   if (!ficheAutorisee.value) return
@@ -280,7 +300,7 @@ function ouvrirDepuisListe(key: ElementKey) {
   selection.value = { key, x: 0 }
   viewer.value?.send('select', { key })
   viewer.value?.send('focusElement', { key })
-  sectionMaquette.value?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+  montrerMaquette()
 }
 
 /** Ferme la fiche (croix, Échap) et retire la surbrillance dans la 3D. */
@@ -387,20 +407,6 @@ function apresChangementEdls() {
   envoyerPoints()
 }
 
-/* ------------------------------ Message ------------------------------- */
-
-/** Message de confirmation en bas de l'écran. */
-const message = ref<{ texte: string; erreur: boolean } | null>(null)
-let minuterieMessage: ReturnType<typeof setTimeout> | undefined
-
-function afficherMessage(texte: string, erreur = false) {
-  message.value = { texte, erreur }
-  clearTimeout(minuterieMessage)
-  minuterieMessage = setTimeout(() => (message.value = null), 4000)
-}
-
-onBeforeUnmount(() => clearTimeout(minuterieMessage))
-
 const edlSortie = computed(() => edls.value.find((edl) => edl.type === 'sortie') ?? null)
 
 const degradees = computed(() => clesDegradees(edlEntree.value, edlSortie.value))
@@ -417,6 +423,11 @@ const edlDesReperes = computed(() => {
   return avecConstats('sortie') ?? avecConstats('entree') ?? null
 })
 
+/** Portes entre deux pièces : seule la porte d'entrée garde son étiquette dans la 3D. */
+const sansEtiquette = computed(() =>
+  plan.value ? portesInterieures(plan.value) : new Set<string>(),
+)
+
 /**
  * Envoie un repère par élément : coloré s'il est noté, gris sinon, marqué `degrade` en mode
  * Comparer. Aucun repère en construction.
@@ -432,6 +443,7 @@ function envoyerPoints() {
     label: e.label,
     etat: constats.find((c) => c.elementKey === e.key)?.etat ?? '',
     degrade: mode.value === 'comparer' && degradees.value.has(e.key),
+    sansEtiquette: sansEtiquette.value.has(e.key),
   }))
   viewer.value?.send('setPoints', { points })
 }
@@ -442,271 +454,20 @@ function allerDans(room: CibleCamera) {
   viewer.value?.send('focusRoom', { room })
 }
 
-/* --------------------------- Pilotage du lapin --------------------------- */
-
-/** Vrai quand le lapin se pilote au clavier, caméra derrière lui. */
-const lapinPilote = ref(false)
-
-/** Prend le contrôle du lapin, ou le rend en revenant à la vue d'ensemble. */
-function basculerLapin() {
-  if (lapinPilote.value) {
-    arreterPilotage()
-    viewer.value?.send('focusRoom', { room: 'overview' })
-    return
-  }
-  lapinPilote.value = true
-  viewer.value?.send('controleLapin', { actif: true })
-  // Le clavier va à Unity tant que le canvas a le focus.
-  viewer.value?.focus()
-}
-
-/** Touches du pilotage qui feraient aussi défiler la page. */
-const TOUCHES_DEFILEMENT = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' '])
-
-/** Pendant le pilotage, les flèches et Espace pilotent le lapin sans faire défiler la page. */
-function bloquerDefilement(event: KeyboardEvent) {
-  if (!lapinPilote.value || !TOUCHES_DEFILEMENT.has(event.key)) return
-  const cible = event.target as HTMLElement | null
-  if (cible?.closest('input, textarea, select, [contenteditable="true"]')) return
-  event.preventDefault()
-}
-
-onMounted(() => window.addEventListener('keydown', bloquerDefilement))
-onBeforeUnmount(() => window.removeEventListener('keydown', bloquerDefilement))
-
-/** Rend la main sur le lapin sans bouger la caméra. */
-function arreterPilotage() {
-  if (!lapinPilote.value) return
-  lapinPilote.value = false
-  viewer.value?.send('controleLapin', { actif: false })
-}
-
-/* ------------------------------ Construction ----------------------------- */
-
-/** Catalogue reçu dans `ready` ; vide avec un build Unity antérieur au constructeur. */
-const catalogue = ref<CatalogueItem[]>([])
-/** Taille des objets par type, pour contrôler le redimensionnement des pièces. */
-const gabarits = computed(() => gabaritsDuCatalogue(catalogue.value))
-/** Revêtements reçus dans `ready` ; vide avec un build Unity qui n'en envoie pas. */
-const revetements = ref<Revetement[]>([])
-/** Pièce sélectionnée sur le plan 2D. */
-const pieceDuPlan = ref<PieceKey | null>(null)
-/** Objet en cours de pose : `key` vide pour un nouvel objet. */
-const pose = ref<{ type: string; key: string; label: string } | null>(null)
-/** Objet posé dont la fiche de construction est ouverte. */
-const selectionConstruction = ref<{ key: string; x: number } | null>(null)
-
-const objetSelectionne = computed(() => {
-  const key = selectionConstruction.value?.key
-  return key ? (plan.value?.objets.find((o) => o.key === key) ?? null) : null
-})
-
-const pieceObjetSelectionne = computed(() => {
-  const key = objetSelectionne.value ? pieceDeObjet(objetSelectionne.value.key) : null
-  return plan.value?.pieces.find((p) => p.key === key)?.label ?? ''
-})
-
-const objetMural = computed(
-  () => catalogue.value.find((item) => item.id === objetSelectionne.value?.type)?.mural ?? false,
-)
-
-/** Numéro du dernier enregistrement du plan, pour ne garder que la réponse la plus récente. */
-let enregistrement = 0
-
-/** Vrai quand les pièces ont changé : à `planLoaded`, la caméra recadre la vue d'ensemble. */
-let recadrer = false
-
-/**
- * Applique le plan modifié tout de suite (les modifications rapides s'enchaînent sans se
- * perdre), l'envoie à Unity, puis l'enregistre. En cas d'échec, on revient au plan enregistré.
- */
-async function enregistrerPlan(nouveau: Plan, annonce?: string) {
-  const d = dossier.value
-  if (!d?.plan) return
-  const numero = ++enregistrement
-  // Seule l'emprise des pièces recadre la caméra : ni un nom ni un revêtement.
-  if (!memesEmprises(d.plan.pieces, nouveau.pieces)) recadrer = true
-  // Pièces et éléments recalculés tout de suite : les modes et les listes suivent le plan.
-  const optimiste: Dossier = { ...d, plan: nouveau, ...elementsDuPlan(nouveau) }
-  dossier.value = optimiste
-  envoyerPlan()
-  try {
-    const enregistre = await edlRepository.saveLogement(optimiste)
-    if (numero === enregistrement && toRaw(dossier.value) === optimiste) dossier.value = enregistre
-  } catch (e) {
-    console.error('[AGL3D] Plan non enregistré', e)
-    afficherMessage("Le plan n'a pas pu être enregistré.", true)
-    if (dossier.value?.logement.id !== d.logement.id) return
-    dossier.value = await edlRepository.getDossier(d.logement.id).catch(() => d)
-    envoyerPlan()
-    return
-  }
-  if (annonce) afficherMessage(annonce)
-}
-
-/** Lance la pose d'un objet dans la 3D ; le clavier (R, Échap) va alors à Unity. */
-function lancerPose(type: string, key: string, label: string) {
-  fermerFicheConstruction()
-  pose.value = { type, key, label }
-  viewer.value?.send('startPlacing', { type, key })
-  viewer.value?.focus()
-}
-
-function choisirDansCatalogue(item: CatalogueItem) {
-  lancerPose(item.id, '', item.label)
-}
-
-/** Annule la pose en cours, s'il y en a une. */
-function annulerPose() {
-  if (!pose.value) return
-  pose.value = null
-  viewer.value?.send('stopPlacing', {})
-}
-
-/** Unity annonce un objet posé : nouvel objet ou déplacement, puis enregistrement. */
-async function surPose(payload: UnityToVuePayloads['placed']) {
-  pose.value = null
-  const p = plan.value
-  if (!p) return
-  const piece =
-    p.pieces.find((pc) => pc.key === payload.room) ?? pieceContenant(p, payload.x, payload.z)
-  if (!piece) {
-    afficherMessage("Posez l'objet dans une pièce.", true)
-    envoyerPlan()
-    return
-  }
-  const position = { x: payload.x, z: payload.z, rotation: payload.rotation }
-
-  if (!payload.key) {
-    const item = catalogue.value.find((i) => i.id === payload.type)
-    const modele = item ?? {
-      id: payload.type,
-      label: payload.type,
-      categorie: 'mobilier' as const,
-      unite: '',
-    }
-    const { plan: nouveau, objet } = ajouterObjet(p, modele, piece.key, position)
-    await enregistrerPlan(nouveau, `${objet.label}\u00a0: posé dans ${piece.label}.`)
-    return
-  }
-
-  const { plan: nouveau, objet } = deplacerObjet(p, payload.key, piece.key, position)
-  if (!objet) {
-    console.warn(`[AGL3D] Objet déplacé inconnu du plan : ${payload.key}`)
-    envoyerPlan()
-    return
-  }
-  await enregistrerPlan(nouveau, `${objet.label}\u00a0: déplacé dans ${piece.label}.`)
-}
-
-/** Clic sur un objet en construction : ouvre sa fiche. Murs et sols retirent la sélection. */
-function ouvrirFicheConstruction(key: string, x: number) {
-  if (pose.value) return
-  if (!plan.value?.objets.some((o) => o.key === key)) {
-    selectionConstruction.value = null
-    viewer.value?.send('select', { key: null })
-    return
-  }
-  selectionConstruction.value = { key, x }
-}
-
-/** Ouvre la fiche d'un objet depuis le plan 2D : la caméra s'en approche. */
-function ouvrirObjetDuPlan(key: string) {
-  if (pose.value) return
-  selectionConstruction.value = { key, x: 0 }
-  viewer.value?.send('select', { key: key as ElementKey })
-  viewer.value?.send('focusElement', { key: key as ElementKey })
-  sectionMaquette.value?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
-}
-
-function fermerFicheConstruction() {
-  if (!selectionConstruction.value) return
-  selectionConstruction.value = null
-  viewer.value?.send('select', { key: null })
-}
-
-function renommerObjet(label: string) {
-  const objet = objetSelectionne.value
-  if (!objet || !plan.value) return
-  enregistrerPlan(modifierObjet(plan.value, objet.key, { label }), `Objet renommé en ${label}.`)
-}
-
-function changerCategorie(categorie: CategorieElement) {
-  const objet = objetSelectionne.value
-  if (!objet || !plan.value) return
-  enregistrerPlan(modifierObjet(plan.value, objet.key, { categorie }))
-}
-
-function pivoterObjet() {
-  const objet = objetSelectionne.value
-  if (!objet || !plan.value) return
-  const rotation = normaliserRotation(objet.rotation + 90)
-  enregistrerPlan(modifierObjet(plan.value, objet.key, { rotation }))
-}
-
-/**
- * Touche R en construction : pivote l'objet sélectionné comme le bouton Pivoter. Pendant une
- * pose, Unity gère déjà R ; dans un champ, R reste une lettre.
- */
-function pivoterAuClavier(event: KeyboardEvent) {
-  if (event.key !== 'r' && event.key !== 'R') return
-  if (event.ctrlKey || event.metaKey || event.altKey || event.repeat) return
-  if (mode.value !== 'construction' || pose.value || !objetSelectionne.value || objetMural.value) {
-    return
-  }
-  const cible = event.target
-  const champ = 'input, textarea, select, [contenteditable="true"]'
-  if (cible instanceof Element && cible.closest(champ)) return
-  event.preventDefault()
-  pivoterObjet()
-}
-
-onMounted(() => window.addEventListener('keydown', pivoterAuClavier))
-onBeforeUnmount(() => window.removeEventListener('keydown', pivoterAuClavier))
-
-function deplacerObjetSelectionne() {
-  const objet = objetSelectionne.value
-  if (objet) lancerPose(objet.type, objet.key, objet.label)
-}
-
-/** Supprime l'objet ; ses constats restent enregistrés mais sont ignorés. */
-function supprimerObjetSelectionne() {
-  const objet = objetSelectionne.value
-  if (!objet || !plan.value) return
-  const note = edls.value.some((edl) => edl.constats.some((c) => c.elementKey === objet.key))
-  if (note && !window.confirm(`${objet.label} a déjà été noté. Le supprimer quand même ?`)) return
-  const nouveau = supprimerObjet(plan.value, objet.key)
-  fermerFicheConstruction()
-  enregistrerPlan(nouveau, `${objet.label}\u00a0: supprimé.`)
-}
-
-/** Modification du plan 2D : la fiche d'un objet disparu se ferme. */
-function modifierPlan(nouveau: Plan, annonce: string) {
-  const key = selectionConstruction.value?.key
-  if (key && !nouveau.objets.some((o) => o.key === key)) fermerFicheConstruction()
-  enregistrerPlan(nouveau, annonce)
-}
-
 function onMessage(message: UnityToVueMessage) {
   console.debug('[AGL3D] Unity -> Vue', message)
 
   switch (message.type) {
     case 'ready':
       unityPret.value = true
-      catalogue.value = Array.isArray(message.payload.catalogue) ? message.payload.catalogue : []
-      revetements.value = Array.isArray(message.payload.revetements)
-        ? message.payload.revetements
-        : []
+      recevoirCatalogue(message.payload)
       if (dossier.value) envoyerPlan()
       envoyerMode()
       envoyerPoints()
       break
     case 'planLoaded':
       envoyerPoints()
-      if (recadrer) {
-        recadrer = false
-        allerDans('overview')
-      }
+      if (doitRecadrer()) allerDans('overview')
       break
     case 'pointSelected':
       if (mode.value === 'construction') {
@@ -756,8 +517,26 @@ function onMessage(message: UnityToVueMessage) {
 
     <div class="grid gap-4 xl:grid-cols-[minmax(0,1fr)_320px] xl:items-start">
       <section ref="sectionMaquette" class="overflow-hidden rounded-lg border border-neutrals-50">
-        <div class="relative md:[&_.viewer]:min-h-[660px] max-md:[&_.viewer]:aspect-[4/5]!">
+        <div
+          ref="cadre3d"
+          :class="
+            pleinEcran
+              ? 'fixed inset-0 z-50 bg-white [&_.viewer]:h-full [&_.viewer]:aspect-auto!'
+              : 'relative md:[&_.viewer]:min-h-[660px] max-md:[&_.viewer]:aspect-[4/5]!'
+          "
+        >
           <UnityViewer ref="viewer" @message="onMessage" />
+          <button
+            v-if="unityPret"
+            type="button"
+            class="absolute top-4 right-4 z-10 inline-flex size-9 cursor-pointer items-center justify-center rounded-sm border-2 border-primary-300 bg-white text-primary-300 shadow-raised focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-300 max-md:top-3 max-md:right-3 max-md:size-12"
+            :aria-label="pleinEcran ? 'Quitter le plein écran' : 'Plein écran'"
+            :title="pleinEcran ? 'Quitter le plein écran' : 'Plein écran'"
+            :aria-pressed="pleinEcran"
+            @click="basculerPleinEcran"
+          >
+            <IconeLucide :nom="pleinEcran ? 'minimize' : 'maximize'" />
+          </button>
           <ModeSwitch
             v-if="unityPret"
             :mode="mode"

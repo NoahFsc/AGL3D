@@ -21,6 +21,8 @@ export interface PointPayload {
   etat: Etat | ''
   /** En mode Comparer, l'élément passe progressivement au rouge. */
   degrade: boolean
+  /** Vrai : pas d'étiquette dans la 3D (porte intérieure), le passage au rouge reste. */
+  sansEtiquette: boolean
 }
 
 /** Objet du catalogue du constructeur, défini côté Unity et envoyé dans `ready`. */

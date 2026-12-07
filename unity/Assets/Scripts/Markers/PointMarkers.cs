@@ -103,6 +103,8 @@ namespace AGL3D
                     Debug.LogWarning($"[PointMarkers] Élément inconnu : \"{point.key}\".", this);
                     continue;
                 }
+                // Sans étiquette (porte intérieure) : l'élément reste noté, sans repère.
+                if (point.sansEtiquette) continue;
                 bool isNew = false;
                 if (!markers.TryGetValue(point.key, out var marker) || marker == null)
                 {

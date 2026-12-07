@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using AGL3D.Bridge;
 using UnityEngine;
+using UnityEngine.Serialization;
 
 namespace AGL3D
 {
@@ -56,7 +57,7 @@ namespace AGL3D
             [Tooltip("Matériau du dessous (sol) ou de la peinture (murs).")]
             public Material baseMaterial;
             [Tooltip("Teintes des lames ou des carreaux.")]
-            public Material[] pieces;
+            [FormerlySerializedAs("pieces")] public Material[] parts;
         }
 
         public const string FloorTarget = "sol";
@@ -73,7 +74,7 @@ namespace AGL3D
             return entries.Find(e => e.id == id && e.prefab != null);
         }
 
-        /// <summary>Revêtement <paramref name="id"/> de la cible, ou le défaut (le premier) si l'id est vide ou inconnu.</summary>
+        /// <summary>Revêtement <paramref name="id"/> de la cible, ou le premier si l'id est inconnu.</summary>
         public Finish FindFinish(string target, string id)
         {
             return finishes.Find(f => f.target == target && f.id == id && f.baseMaterial != null)
@@ -81,10 +82,10 @@ namespace AGL3D
         }
 
         /// <summary>Contenu du champ revetements de ready.</summary>
-        public RevetementItem[] FinishesMessage()
+        public FinishItem[] FinishesMessage()
         {
             return finishes.Where(f => f.baseMaterial != null)
-                .Select(f => new RevetementItem { id = f.id, label = f.label, cible = f.target }).ToArray();
+                .Select(f => new FinishItem { id = f.id, label = f.label, cible = f.target }).ToArray();
         }
 
         /// <summary>Contenu du champ catalogue de ready.</summary>

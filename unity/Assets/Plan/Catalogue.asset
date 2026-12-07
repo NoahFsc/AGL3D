@@ -145,13 +145,13 @@ MonoBehaviour:
     target: sol
     pattern: 0
     baseMaterial: {fileID: 2100000, guid: 863594738971a408e82eff225a86e409, type: 2}
-    pieces: []
+    parts: []
   - id: parquet-chene
     label: "Parquet ch\xEAne"
     target: sol
     pattern: 1
     baseMaterial: {fileID: 2100000, guid: eb194b50a6bf541e1aa080359bc3341e, type: 2}
-    pieces:
+    parts:
     - {fileID: 2100000, guid: 28f3cf117953b4c3a9ad7d5de7317d2f, type: 2}
     - {fileID: 2100000, guid: a0d941aae65fe4194a0b6883bcbe9fd6, type: 2}
     - {fileID: 2100000, guid: eb194b50a6bf541e1aa080359bc3341e, type: 2}
@@ -160,7 +160,7 @@ MonoBehaviour:
     target: sol
     pattern: 2
     baseMaterial: {fileID: 2100000, guid: b5e5bd88a34b142e4a7a9158f412b52c, type: 2}
-    pieces:
+    parts:
     - {fileID: 2100000, guid: 2cc8185a10246425cbc43215c7bff9d0, type: 2}
     - {fileID: 2100000, guid: b5b32841a486f47cfa47af7938a69cca, type: 2}
     - {fileID: 2100000, guid: b5e5bd88a34b142e4a7a9158f412b52c, type: 2}
@@ -169,7 +169,7 @@ MonoBehaviour:
     target: sol
     pattern: 3
     baseMaterial: {fileID: 2100000, guid: 5edbf2aed84484a639ef69300947dde2, type: 2}
-    pieces:
+    parts:
     - {fileID: 2100000, guid: 5229e18e4045f49628850e1870059d56, type: 2}
     - {fileID: 2100000, guid: 6c5f3960ce52d4295a130e367a67bdaf, type: 2}
   - id: blanc
@@ -177,22 +177,22 @@ MonoBehaviour:
     target: murs
     pattern: 0
     baseMaterial: {fileID: 2100000, guid: fd5d2d43892e840ad8d8c1ac52d4fd92, type: 2}
-    pieces: []
+    parts: []
   - id: beige
     label: Peinture beige
     target: murs
     pattern: 0
     baseMaterial: {fileID: 2100000, guid: 0dabe24f1df794deda2e78a148d57d78, type: 2}
-    pieces: []
+    parts: []
   - id: vert-sauge
     label: Vert sauge
     target: murs
     pattern: 0
     baseMaterial: {fileID: 2100000, guid: f27029603d19249bcaed0217e085703e, type: 2}
-    pieces: []
+    parts: []
   - id: bleu-gris
     label: Bleu gris
     target: murs
     pattern: 0
     baseMaterial: {fileID: 2100000, guid: 8e4fcb67ff67143de8b63ab9f6a62248, type: 2}
-    pieces: []
+    parts: []

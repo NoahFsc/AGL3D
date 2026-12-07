@@ -43,7 +43,7 @@ namespace AGL3D
         /// <summary>Pièce construite : son plan, son intérieur et ses objets de scène.</summary>
         public class Room
         {
-            public PlanPiece Data;
+            public PlanRoom Data;
             public GameObject Group;
             /// <summary>Élément &lt;piece&gt;.sol, refait quand le revêtement change.</summary>
             public GameObject Floor;
@@ -68,7 +68,7 @@ namespace AGL3D
 
         private class Item
         {
-            public PlanObjet Data;
+            public PlanItem Data;
             public PlanCatalog.Entry Entry;
             public GameObject Instance;
         }
@@ -162,8 +162,8 @@ namespace AGL3D
             {
                 bool firstShow = !ShowingPlan;
                 ShowPlan();
-                SyncRooms(payload.pieces ?? System.Array.Empty<PlanPiece>());
-                SyncObjects(payload.objets ?? System.Array.Empty<PlanObjet>());
+                SyncRooms(payload.pieces ?? System.Array.Empty<PlanRoom>());
+                SyncObjects(payload.objets ?? System.Array.Empty<PlanItem>());
                 SyncWalls();
                 UpdateViews();
                 if (turntable != null) turntable.SetModel(root);
@@ -177,7 +177,8 @@ namespace AGL3D
         public string[] Keys()
         {
             var keys = InspectableElement.All.Select(e => e.Key).ToList();
-            if (!string.IsNullOrEmpty(hiddenKey) && items.ContainsKey(hiddenKey) && !keys.Contains(hiddenKey)) keys.Add(hiddenKey);
+            if (!string.IsNullOrEmpty(hiddenKey) && items.ContainsKey(hiddenKey) && !keys.Contains(hiddenKey))
+                keys.Add(hiddenKey);
             return keys.ToArray();
         }
 
@@ -227,30 +228,31 @@ namespace AGL3D
         /// Reconstruit une pièce seulement si son emprise a changé, son sol seulement si son
         /// revêtement a changé. Les murs suivent dans <see cref="SyncWalls"/>.
         /// </summary>
-        private void SyncRooms(PlanPiece[] pieces)
+        private void SyncRooms(PlanRoom[] roomData)
         {
             var seen = new HashSet<string>();
-            foreach (var piece in pieces)
+            foreach (var data in roomData)
             {
-                if (piece == null || string.IsNullOrEmpty(piece.key) || !seen.Add(piece.key)) continue;
-                if (piece.largeur < 2f * PlanModels.WallThickness + 0.1f || piece.profondeur < 2f * PlanModels.WallThickness + 0.1f)
+                if (data == null || string.IsNullOrEmpty(data.key) || !seen.Add(data.key)) continue;
+                float smallest = 2f * PlanModels.WallThickness + 0.1f;
+                if (data.largeur < smallest || data.profondeur < smallest)
                 {
-                    Debug.LogWarning($"[PlanBuilder] Pièce \"{piece.key}\" trop petite, ignorée.", this);
-                    seen.Remove(piece.key);
+                    Debug.LogWarning($"[PlanBuilder] Pièce \"{data.key}\" trop petite, ignorée.", this);
+                    seen.Remove(data.key);
                     continue;
                 }
-                if (rooms.TryGetValue(piece.key, out var room) && !SameFootprint(room.Data, piece))
+                if (rooms.TryGetValue(data.key, out var room) && !SameFootprint(room.Data, data))
                 {
                     RemoveRoom(room);
                     room = null;
                 }
                 if (room == null)
                 {
-                    room = BuildRoom(piece);
-                    rooms[piece.key] = room;
+                    room = BuildRoom(data);
+                    rooms[data.key] = room;
                 }
-                room.Data = piece;
-                var finish = FloorFinish(piece);
+                room.Data = data;
+                var finish = FloorFinish(data);
                 string finishId = finish != null ? finish.id : string.Empty;
                 if (room.Floor == null || room.FloorFinish != finishId)
                 {
@@ -266,7 +268,7 @@ namespace AGL3D
             }
         }
 
-        private static bool SameFootprint(PlanPiece a, PlanPiece b)
+        private static bool SameFootprint(PlanRoom a, PlanRoom b)
         {
             return Mathf.Approximately(a.x, b.x) && Mathf.Approximately(a.z, b.z)
                 && Mathf.Approximately(a.largeur, b.largeur) && Mathf.Approximately(a.profondeur, b.profondeur);
@@ -279,43 +281,44 @@ namespace AGL3D
             room.Meshes.Clear();
         }
 
-        private PlanCatalog.Finish FloorFinish(PlanPiece piece) =>
-            catalog != null ? catalog.FindFinish(PlanCatalog.FloorTarget, piece.revetementSol) : null;
+        private PlanCatalog.Finish FloorFinish(PlanRoom data) =>
+            catalog != null ? catalog.FindFinish(PlanCatalog.FloorTarget, data.revetementSol) : null;
 
-        private PlanCatalog.Finish WallsFinish(PlanPiece piece) =>
-            catalog != null ? catalog.FindFinish(PlanCatalog.WallsTarget, piece.revetementMurs) : null;
+        private PlanCatalog.Finish WallsFinish(PlanRoom data) =>
+            catalog != null ? catalog.FindFinish(PlanCatalog.WallsTarget, data.revetementMurs) : null;
 
         /// <summary>Groupe de la pièce, racine de l'élément murs (vide) et vue de caméra.</summary>
-        private Room BuildRoom(PlanPiece piece)
+        private Room BuildRoom(PlanRoom data)
         {
-            var room = new Room { Data = piece };
-            var group = new GameObject(piece.key);
+            var room = new Room { Data = data };
+            var group = new GameObject(data.key);
             group.transform.SetParent(roomsGroup, false);
             room.Group = group;
 
             float t = PlanModels.WallThickness;
-            float x0 = piece.x, x1 = piece.x + piece.largeur;
-            float z0 = piece.z, z1 = piece.z + piece.profondeur;
+            float x0 = data.x, x1 = data.x + data.largeur;
+            float z0 = data.z, z1 = data.z + data.profondeur;
 
             // Les quatre murs forment un élément. Son collider, un déclencheur que les rayons
             // ignorent, couvre le mur nord : l'étiquette et le cadrage s'y posent. Les clics
             // touchent les morceaux de mur, dont l'élément est le parent.
-            var walls = new GameObject($"{piece.key}.murs");
+            var walls = new GameObject($"{data.key}.murs");
             walls.SetActive(false);
             walls.transform.SetParent(group.transform, false);
             var trigger = walls.AddComponent<BoxCollider>();
             trigger.isTrigger = true;
             trigger.center = new Vector3((x0 + x1) / 2f, (WallHeight - FloorThickness) / 2f, z1 - t / 2f);
             trigger.size = new Vector3(x1 - x0, WallHeight + FloorThickness, t);
-            walls.AddComponent<InspectableElement>().SetKey($"{piece.key}.murs");
+            walls.AddComponent<InspectableElement>().SetKey($"{data.key}.murs");
             walls.SetActive(true);
             room.Walls = walls;
 
             var view = new GameObject("Vue");
             view.transform.SetParent(group.transform, false);
             view.transform.localPosition = new Vector3((x0 + x1) / 2f, 0f, (z0 + z1) / 2f);
-            float radius = 0.5f * Mathf.Sqrt(piece.largeur * piece.largeur + piece.profondeur * piece.profondeur);
-            view.AddComponent<CameraView>().Configure(piece.key, Mathf.Max(minViewDistance, FitDistance(radius) * 0.9f), 0f, roomPitch);
+            float radius = 0.5f * Mathf.Sqrt(data.largeur * data.largeur + data.profondeur * data.profondeur);
+            float viewDistance = Mathf.Max(minViewDistance, FitDistance(radius) * 0.9f);
+            view.AddComponent<CameraView>().Configure(data.key, viewDistance, 0f, roomPitch);
             return room;
         }
 
@@ -326,27 +329,29 @@ namespace AGL3D
         private void BuildFloor(Room room, PlanCatalog.Finish finish)
         {
             if (room.Floor != null) Remove(room.Floor);
-            var piece = room.Data;
+            var data = room.Data;
             float w = room.XMax - room.XMin, d = room.ZMax - room.ZMin;
 
-            var floor = new GameObject($"{piece.key}.sol");
+            var floor = new GameObject($"{data.key}.sol");
             floor.SetActive(false);
             floor.transform.SetParent(room.Group.transform, false);
             floor.transform.localPosition = new Vector3((room.XMin + room.XMax) / 2f, 0f, (room.ZMin + room.ZMax) / 2f);
 
             var baseMaterial = finish != null ? finish.baseMaterial : floorMaterial;
-            Box("Dalle", floor.transform, new Vector3(0f, -FloorThickness / 2f, 0f), new Vector3(w, FloorThickness, d), baseMaterial);
+            Box("Dalle", floor.transform, new Vector3(0f, -FloorThickness / 2f, 0f),
+                new Vector3(w, FloorThickness, d), baseMaterial);
             float top = 0f;
-            if (finish != null && finish.pattern != PlanCatalog.Pattern.Plain && finish.pieces != null && finish.pieces.Length > 0)
+            bool patterned = finish != null && finish.pattern != PlanCatalog.Pattern.Plain;
+            if (patterned && finish.parts != null && finish.parts.Length > 0)
             {
-                var mesh = PlanSurfaces.Floor(finish.pattern, -w / 2f, w / 2f, -d / 2f, d / 2f, finish.pieces.Length);
+                var mesh = PlanSurfaces.Floor(finish.pattern, -w / 2f, w / 2f, -d / 2f, d / 2f, finish.parts.Length);
                 if (mesh != null)
                 {
                     room.Meshes.Add(mesh);
                     var surface = new GameObject("Revetement", typeof(MeshFilter), typeof(MeshRenderer));
                     surface.transform.SetParent(floor.transform, false);
                     surface.GetComponent<MeshFilter>().sharedMesh = mesh;
-                    surface.GetComponent<MeshRenderer>().sharedMaterials = finish.pieces;
+                    surface.GetComponent<MeshRenderer>().sharedMaterials = finish.parts;
                     top = PlanSurfaces.Thickness;
                 }
             }
@@ -354,7 +359,7 @@ namespace AGL3D
             var collider = floor.AddComponent<BoxCollider>();
             collider.center = new Vector3(0f, (top - FloorThickness) / 2f, 0f);
             collider.size = new Vector3(w, top + FloorThickness, d);
-            floor.AddComponent<InspectableElement>().SetKey($"{piece.key}.sol");
+            floor.AddComponent<InspectableElement>().SetKey($"{data.key}.sol");
             floor.SetActive(true);
             room.Floor = floor;
         }
@@ -372,7 +377,7 @@ namespace AGL3D
             foreach (var item in items.Values)
             {
                 if (item.Entry == null || !item.Entry.wallMounted || !item.Entry.throughWall) continue;
-                var box = PlanModels.Footprint(item.Entry, item.Data.x, item.Data.z, item.Data.rotation);
+                var box = PlanModels.OpeningFootprint(item.Entry, item.Data.x, item.Data.z, item.Data.rotation);
                 bool alongX = Mathf.Approximately(Mathf.Repeat(item.Data.rotation, 180f), 0f);
                 openings.Add(new Opening
                 {
@@ -417,17 +422,19 @@ namespace AGL3D
         private const float OpeningReach = 0.25f;
 
         /// <summary>Murs dans l'emprise : nord et sud sur toute la largeur, est et ouest entre les deux.</summary>
-        private static Side[] Sides(PlanPiece piece)
+        private static Side[] Sides(PlanRoom data)
         {
             float t = PlanModels.WallThickness;
-            float x0 = piece.x, x1 = piece.x + piece.largeur;
-            float z0 = piece.z, z1 = piece.z + piece.profondeur;
+            float x0 = data.x, x1 = data.x + data.largeur;
+            float z0 = data.z, z1 = data.z + data.profondeur;
             return new[]
             {
                 new Side { Name = "mur-nord", AlongX = true, A = x0, B = x1, C0 = z1 - t, C1 = z1, InnerAtC1 = false },
                 new Side { Name = "mur-sud", AlongX = true, A = x0, B = x1, C0 = z0, C1 = z0 + t, InnerAtC1 = true },
-                new Side { Name = "mur-est", AlongX = false, A = z0 + t, B = z1 - t, C0 = x1 - t, C1 = x1, InnerAtC1 = false },
-                new Side { Name = "mur-ouest", AlongX = false, A = z0 + t, B = z1 - t, C0 = x0, C1 = x0 + t, InnerAtC1 = true },
+                new Side { Name = "mur-est", AlongX = false, A = z0 + t, B = z1 - t,
+                    C0 = x1 - t, C1 = x1, InnerAtC1 = false },
+                new Side { Name = "mur-ouest", AlongX = false, A = z0 + t, B = z1 - t,
+                    C0 = x0, C1 = x0 + t, InnerAtC1 = true },
             };
         }
 
@@ -457,7 +464,8 @@ namespace AGL3D
         /// Morceau de mur entre u0 et u1 le long du mur, de y0 à y1 : âme du matériau des murs,
         /// peinture du revêtement sur la face intérieure, chapeau sombre s'il atteint le haut.
         /// </summary>
-        private void Segment(Transform parent, Side side, float u0, float u1, float y0, float y1, bool cap, Material paint)
+        private void Segment(Transform parent, Side side, float u0, float u1, float y0, float y1,
+            bool cap, Material paint)
         {
             if (u1 - u0 < 0.005f || y1 - y0 < 0.005f) return;
             const float skin = 0.004f;
@@ -472,10 +480,10 @@ namespace AGL3D
 
             var min = Point(u0, y0, c0);
             var max = Point(u1, y1, c1);
-            var piece = new GameObject("Morceau");
-            piece.transform.SetParent(parent, false);
-            piece.transform.localPosition = (Vector3.Min(min, max) + Vector3.Max(min, max)) / 2f;
-            var center = piece.transform.localPosition;
+            var chunk = new GameObject("Morceau");
+            chunk.transform.SetParent(parent, false);
+            chunk.transform.localPosition = (Vector3.Min(min, max) + Vector3.Max(min, max)) / 2f;
+            var center = chunk.transform.localPosition;
 
             void Part(string name, float a0, float a1, float b0, float b1, float h0, float h1, Material material)
             {
@@ -483,16 +491,16 @@ namespace AGL3D
                 var p1 = Point(a1, h1, b1);
                 var lo = Vector3.Min(p0, p1);
                 var hi = Vector3.Max(p0, p1);
-                Box(name, piece.transform, (lo + hi) / 2f - center, hi - lo, material);
+                Box(name, chunk.transform, (lo + hi) / 2f - center, hi - lo, material);
             }
 
             Part("Ame", u0, u1, coreC0, coreC1, y0, y1 - capHeight, wallMaterial);
             Part("Peinture", u0, u1, innerC0, innerC1, y0, y1 - capHeight, paint);
             if (cap) Part("Chapeau", u0, u1, c0, c1, y1 - capHeight, y1, capMaterial);
 
-            var collider = piece.AddComponent<BoxCollider>();
+            var collider = chunk.AddComponent<BoxCollider>();
             collider.size = Vector3.Max(min, max) - Vector3.Min(min, max);
-            piece.AddComponent<CameraObstacle>();
+            chunk.AddComponent<CameraObstacle>();
         }
 
         private void Box(string name, Transform parent, Vector3 center, Vector3 size, Material material)
@@ -519,35 +527,35 @@ namespace AGL3D
         /* ------------------------------------ Objets ------------------------------------ */
 
         /// <summary>Déplace les objets connus, crée les nouveaux, remplace ceux qui changent de type.</summary>
-        private void SyncObjects(PlanObjet[] objets)
+        private void SyncObjects(PlanItem[] itemData)
         {
             var seen = new HashSet<string>();
-            foreach (var objet in objets)
+            foreach (var data in itemData)
             {
-                if (objet == null || string.IsNullOrEmpty(objet.key) || !seen.Add(objet.key)) continue;
-                var entry = catalog != null ? catalog.Find(objet.type) : null;
+                if (data == null || string.IsNullOrEmpty(data.key) || !seen.Add(data.key)) continue;
+                var entry = catalog != null ? catalog.Find(data.type) : null;
                 if (entry == null)
                 {
-                    Debug.LogWarning($"[PlanBuilder] Type inconnu \"{objet.type}\" pour \"{objet.key}\".", this);
-                    seen.Remove(objet.key);
+                    Debug.LogWarning($"[PlanBuilder] Type inconnu \"{data.type}\" pour \"{data.key}\".", this);
+                    seen.Remove(data.key);
                     continue;
                 }
 
-                if (items.TryGetValue(objet.key, out var item) && item.Data.type != objet.type)
+                if (items.TryGetValue(data.key, out var item) && item.Data.type != data.type)
                 {
                     Remove(item.Instance);
                     item = null;
                 }
                 if (item == null)
                 {
-                    item = new Item { Instance = PlanModels.CreateElement(entry, objectsGroup, objet.key) };
-                    item.Instance.name = objet.key;
-                    items[objet.key] = item;
+                    item = new Item { Instance = PlanModels.CreateElement(entry, objectsGroup, data.key) };
+                    item.Instance.name = data.key;
+                    items[data.key] = item;
                 }
-                item.Data = objet;
+                item.Data = data;
                 item.Entry = entry;
-                Place(item.Instance.transform, objet.x, objet.z, objet.rotation);
-                if (objet.key == hiddenKey) item.Instance.SetActive(false);
+                Place(item.Instance.transform, data.x, data.z, data.rotation);
+                if (data.key == hiddenKey) item.Instance.SetActive(false);
             }
 
             foreach (var key in items.Keys.Where(k => !seen.Contains(k)).ToList())
@@ -564,7 +572,7 @@ namespace AGL3D
         }
 
         /// <summary>Plan d'un objet posé, ou null.</summary>
-        public PlanObjet ObjectData(string key)
+        public PlanItem ObjectData(string key)
         {
             return !string.IsNullOrEmpty(key) && items.TryGetValue(key, out var item) ? item.Data : null;
         }
@@ -575,13 +583,16 @@ namespace AGL3D
         /// </summary>
         public void SetHidden(string key, (float x, float z, float rotation)? moveTo = null)
         {
-            if (!string.IsNullOrEmpty(hiddenKey) && items.TryGetValue(hiddenKey, out var previous) && previous.Instance != null)
+            if (!string.IsNullOrEmpty(hiddenKey) && items.TryGetValue(hiddenKey, out var previous)
+                && previous.Instance != null)
             {
-                if (moveTo.HasValue) Place(previous.Instance.transform, moveTo.Value.x, moveTo.Value.z, moveTo.Value.rotation);
+                if (moveTo.HasValue)
+                    Place(previous.Instance.transform, moveTo.Value.x, moveTo.Value.z, moveTo.Value.rotation);
                 previous.Instance.SetActive(true);
             }
             hiddenKey = key;
-            if (!string.IsNullOrEmpty(key) && items.TryGetValue(key, out var item) && item.Instance != null) item.Instance.SetActive(false);
+            if (!string.IsNullOrEmpty(key) && items.TryGetValue(key, out var item) && item.Instance != null)
+                item.Instance.SetActive(false);
         }
 
         /// <summary>Retrait de chaque côté des boîtes comparées : deux objets peuvent se toucher.</summary>
@@ -647,6 +658,7 @@ namespace AGL3D
             }
 
             float distance = minViewDistance * 2f;
+            var panArea = new Bounds(root.position, Vector3.one * 2f);
             if (rooms.Count > 0)
             {
                 float xMin = float.MaxValue, xMax = float.MinValue, zMin = float.MaxValue, zMax = float.MinValue;
@@ -660,13 +672,15 @@ namespace AGL3D
                 overview.transform.localPosition = new Vector3((xMin + xMax) / 2f, 0f, (zMin + zMax) / 2f);
                 float radius = 0.5f * Mathf.Sqrt((xMax - xMin) * (xMax - xMin) + (zMax - zMin) * (zMax - zMin));
                 distance = Mathf.Max(distance, FitDistance(radius) * 0.85f);
+                panArea = new Bounds(root.TransformPoint(new Vector3((xMin + xMax) / 2f, 0f, (zMin + zMax) / 2f)),
+                    new Vector3(xMax - xMin, 0f, zMax - zMin));
             }
             else
             {
                 overview.transform.localPosition = Vector3.zero;
             }
             overview.Configure("overview", distance, 0f, overviewPitch);
-            if (orbit != null) orbit.RefreshScene(distance * 1.5f);
+            if (orbit != null) orbit.RefreshScene(distance * 1.5f, panArea);
         }
 
         /// <summary>Distance à laquelle une sphère de ce rayon tient dans le champ de la caméra.</summary>

@@ -33,7 +33,7 @@ namespace AGL3D.Bridge
         public static CatalogueItem[] Catalogue { get; set; } = Array.Empty<CatalogueItem>();
 
         /// <summary>Revêtements des pièces construites, envoyés dans ready. Fournis par le constructeur.</summary>
-        public static RevetementItem[] Revetements { get; set; } = Array.Empty<RevetementItem>();
+        public static FinishItem[] Revetements { get; set; } = Array.Empty<FinishItem>();
 
 #if UNITY_WEBGL && !UNITY_EDITOR
         [DllImport("__Internal")]
@@ -70,7 +70,7 @@ namespace AGL3D.Bridge
             {
                 keys = InspectableElement.All.Select(e => e.Key).ToArray(),
                 catalogue = Catalogue ?? Array.Empty<CatalogueItem>(),
-                revetements = Revetements ?? Array.Empty<RevetementItem>(),
+                revetements = Revetements ?? Array.Empty<FinishItem>(),
             });
         }
 

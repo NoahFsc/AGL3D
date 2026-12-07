@@ -460,3 +460,33 @@ export function supprimerObjet(plan: Plan, key: string): Plan {
 export function normaliserRotation(degres: number): number {
   return (((Math.round(degres / 90) * 90) % 360) + 360) % 360
 }
+
+/**
+ * Clés des portes intérieures : posées sur un mur qu'une autre pièce touche, à l'endroit de
+ * la porte. Les autres portes donnent sur l'extérieur (porte d'entrée).
+ */
+export function portesInterieures(plan: Plan): Set<string> {
+  const interieures = new Set<string>()
+  const pres = (a: number, b: number) => Math.abs(a - b) < 0.01
+  const dans = (v: number, min: number, max: number) => v > min + 0.01 && v < max - 0.01
+  for (const porte of plan.objets) {
+    if (porte.type !== 'porte') continue
+    const piece = plan.pieces.find((p) => p.key === pieceDeObjet(porte.key))
+    if (!piece) continue
+    const voisine = plan.pieces.some((v) => {
+      if (v.key === piece.key) return false
+      switch (murDeRotation(porte.rotation)) {
+        case 'nord':
+          return pres(v.z, piece.z + piece.profondeur) && dans(porte.x, v.x, v.x + v.largeur)
+        case 'sud':
+          return pres(v.z + v.profondeur, piece.z) && dans(porte.x, v.x, v.x + v.largeur)
+        case 'est':
+          return pres(v.x, piece.x + piece.largeur) && dans(porte.z, v.z, v.z + v.profondeur)
+        case 'ouest':
+          return pres(v.x + v.largeur, piece.x) && dans(porte.z, v.z, v.z + v.profondeur)
+      }
+    })
+    if (voisine) interieures.add(porte.key)
+  }
+  return interieures
+}

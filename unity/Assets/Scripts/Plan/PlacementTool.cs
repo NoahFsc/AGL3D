@@ -26,7 +26,10 @@ namespace AGL3D
         [SerializeField] private Color validColor = new Color(0.2f, 0.78f, 0.35f, 0.55f);
         [SerializeField] private Color invalidColor = new Color(0.9f, 0.22f, 0.2f, 0.55f);
 
-        /// <summary>Vrai pendant une pose : <see cref="HoverHighlighter"/> et <see cref="ElementSelector"/> se taisent.</summary>
+        /// <summary>
+        /// Vrai pendant une pose : <see cref="HoverHighlighter"/> et <see cref="ElementSelector"/>
+        /// se taisent.
+        /// </summary>
         public static bool IsPlacing { get; private set; }
 
         private WebBridge bridge;
@@ -91,7 +94,7 @@ namespace AGL3D
             if (payload == null || payload.demo) End(false);
         }
 
-        /// <summary>Lance la pose d'un objet du type donné ; <paramref name="key"/> non vide pour un déplacement.</summary>
+        /// <summary>Lance la pose d'un objet de ce type ; <paramref name="key"/> non vide : déplacement.</summary>
         public void Begin(string type, string key)
         {
             End(false);
@@ -123,7 +126,10 @@ namespace AGL3D
             IsPlacing = true;
         }
 
-        /// <summary>Arrête la pose. L'objet déplacé réapparaît, à sa nouvelle place si <paramref name="placed"/>.</summary>
+        /// <summary>
+        /// Arrête la pose. L'objet déplacé réapparaît, à sa nouvelle place si
+        /// <paramref name="placed"/>.
+        /// </summary>
         private void End(bool placed)
         {
             if (ghost != null)
@@ -161,7 +167,8 @@ namespace AGL3D
                     WebBridge.Emit("placingCancelled", new PlacingCancelledPayload());
                     return;
                 }
-                if (keyboard.rKey.wasPressedThisFrame && !entry.wallMounted) rotation = Mathf.Repeat(rotation + 90f, 360f);
+                if (keyboard.rKey.wasPressedThisFrame && !entry.wallMounted)
+                    rotation = Mathf.Repeat(rotation + 90f, 360f);
             }
 
             var mouse = Mouse.current;
@@ -198,7 +205,7 @@ namespace AGL3D
             return anchorValid;
         }
 
-        /// <summary>Aligne le point sur la grille, dans la pièce sous la souris, ou contre son mur le plus proche.</summary>
+        /// <summary>Aligne le point sur la grille, dans la pièce sous la souris ou contre son mur.</summary>
         private void UpdateAnchor(Vector3 point)
         {
             ComputeAnchor(point);
@@ -226,7 +233,8 @@ namespace AGL3D
                 bool sideways = Mathf.Approximately(Mathf.Repeat(rotation, 180f), 90f);
                 float halfX = (sideways ? limits.size.z : limits.size.x) / 2f;
                 float halfZ = (sideways ? limits.size.x : limits.size.z) / 2f;
-                anchor = new Vector3(Fit(snapped.x, room.XMin, room.XMax, halfX), 0f, Fit(snapped.z, room.ZMin, room.ZMax, halfZ));
+                anchor = new Vector3(Fit(snapped.x, room.XMin, room.XMax, halfX), 0f,
+                    Fit(snapped.z, room.ZMin, room.ZMax, halfZ));
                 anchorRotation = rotation;
                 return;
             }
@@ -278,7 +286,8 @@ namespace AGL3D
                 return;
             }
             var root = builder.Root;
-            ghost.transform.SetPositionAndRotation(root.TransformPoint(anchor), root.rotation * Quaternion.Euler(0f, anchorRotation, 0f));
+            ghost.transform.SetPositionAndRotation(root.TransformPoint(anchor),
+                root.rotation * Quaternion.Euler(0f, anchorRotation, 0f));
             ghost.SetActive(true);
             var color = anchorValid ? validColor : invalidColor;
             foreach (var rend in veils)
@@ -290,7 +299,10 @@ namespace AGL3D
             }
         }
 
-        /// <summary>Clic gauche sans glisser, sur le canvas, hors rotation de la caméra : pose l'objet si la souris est dans une pièce.</summary>
+        /// <summary>
+        /// Clic gauche sans glisser, sur le canvas, hors rotation de la caméra : pose l'objet si la
+        /// souris est dans une pièce.
+        /// </summary>
         private void HandleClick(Mouse mouse)
         {
             if (mouse.leftButton.wasPressedThisFrame)
@@ -321,7 +333,7 @@ namespace AGL3D
 
         private static float Round(float value) => Mathf.Round(value * 1000f) / 1000f;
 
-        /// <summary>Double chaque maillage de l'aperçu d'un voile coloré, comme le passage au rouge du mode Comparer.</summary>
+        /// <summary>Double chaque maillage de l'aperçu d'un voile coloré, comme en mode Comparer.</summary>
         private void AddVeils()
         {
             veils.Clear();

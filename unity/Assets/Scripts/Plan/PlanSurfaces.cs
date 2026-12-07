@@ -31,7 +31,7 @@ namespace AGL3D
             public System.Func<float, int, float> First;
             /// <summary>La rangée r reprend les longueurs à partir de la pièce r × Offset.</summary>
             public int Offset;
-            /// <summary>Teinte de la pièce i de la rangée r : (r × PaletteStep + i) modulo le nombre de teintes.</summary>
+            /// <summary>Teinte de la pièce i de la rangée r : (r × PaletteStep + i) modulo les teintes.</summary>
             public int PaletteStep;
         }
 
@@ -39,7 +39,8 @@ namespace AGL3D
         /// Maillage du revêtement sur le rectangle [xMin, xMax] × [zMin, zMax] (repère du sol),
         /// ou null pour un revêtement uni.
         /// </summary>
-        public static Mesh Floor(PlanCatalog.Pattern pattern, float xMin, float xMax, float zMin, float zMax, int palettes)
+        public static Mesh Floor(PlanCatalog.Pattern pattern, float xMin, float xMax, float zMin, float zMax,
+            int palettes)
         {
             if (palettes <= 0) return null;
             Layout layout;
@@ -112,7 +113,7 @@ namespace AGL3D
         /// <summary>Pièces du calepinage : (u0, u1, v0, v1), joints retirés, et numéro de teinte.</summary>
         private static List<(float u0, float u1, float v0, float v1, int palette)> Lay(Layout c, int palettes)
         {
-            var pieces = new List<(float, float, float, float, int)>();
+            var parts = new List<(float, float, float, float, int)>();
             int r = 0;
             for (float v = c.V0; v < c.V1 - 0.01f; v += c.Row, r++)
             {
@@ -123,13 +124,14 @@ namespace AGL3D
                 while (u < c.U1 - 0.01f)
                 {
                     end = Mathf.Min(end, c.U1);
-                    pieces.Add((u + c.Joint, end - c.Joint, v + c.Joint, v1 - c.Joint, (r * c.PaletteStep + i) % palettes));
+                    int palette = (r * c.PaletteStep + i) % palettes;
+                    parts.Add((u + c.Joint, end - c.Joint, v + c.Joint, v1 - c.Joint, palette));
                     u = end;
                     i++;
                     end = u + c.Lengths[i % c.Lengths.Length];
                 }
             }
-            return pieces;
+            return parts;
         }
 
         /// <summary>Maillage fait de boîtes sans face du dessous, une teinte par sous-maillage.</summary>
@@ -151,11 +153,20 @@ namespace AGL3D
             foreach (var (min, max, palette) in boxes)
             {
                 var t = byPalette[palette];
-                Face(t, new Vector3(min.x, max.y, min.z), new Vector3(min.x, max.y, max.z), new Vector3(max.x, max.y, max.z), new Vector3(max.x, max.y, min.z), Vector3.up);
-                Face(t, new Vector3(min.x, min.y, min.z), new Vector3(max.x, min.y, min.z), new Vector3(max.x, max.y, min.z), new Vector3(min.x, max.y, min.z), Vector3.back);
-                Face(t, new Vector3(min.x, min.y, max.z), new Vector3(min.x, max.y, max.z), new Vector3(max.x, max.y, max.z), new Vector3(max.x, min.y, max.z), Vector3.forward);
-                Face(t, new Vector3(min.x, min.y, min.z), new Vector3(min.x, max.y, min.z), new Vector3(min.x, max.y, max.z), new Vector3(min.x, min.y, max.z), Vector3.left);
-                Face(t, new Vector3(max.x, min.y, min.z), new Vector3(max.x, min.y, max.z), new Vector3(max.x, max.y, max.z), new Vector3(max.x, max.y, min.z), Vector3.right);
+                // Coins nommés d'après x, y, z : 0 pour min, 1 pour max.
+                var c000 = min;
+                var c001 = new Vector3(min.x, min.y, max.z);
+                var c010 = new Vector3(min.x, max.y, min.z);
+                var c011 = new Vector3(min.x, max.y, max.z);
+                var c100 = new Vector3(max.x, min.y, min.z);
+                var c101 = new Vector3(max.x, min.y, max.z);
+                var c110 = new Vector3(max.x, max.y, min.z);
+                var c111 = max;
+                Face(t, c010, c011, c111, c110, Vector3.up);
+                Face(t, c000, c100, c110, c010, Vector3.back);
+                Face(t, c001, c011, c111, c101, Vector3.forward);
+                Face(t, c000, c010, c011, c001, Vector3.left);
+                Face(t, c100, c101, c111, c110, Vector3.right);
             }
 
             var mesh = new Mesh { name = "Revetement" };

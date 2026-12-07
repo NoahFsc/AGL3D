@@ -91,7 +91,7 @@ onBeforeUnmount(() => clearTimeout(minuterie))
 </script>
 
 <template>
-  <div class="pointer-events-none absolute inset-0 p-4 max-md:p-3">
+  <div class="pointer-events-none absolute inset-0 p-4 pr-16 max-md:p-3 max-md:pr-18">
     <nav
       class="pointer-events-auto flex flex-wrap gap-3 max-md:gap-2"
       aria-label="Choix de l'état des lieux"

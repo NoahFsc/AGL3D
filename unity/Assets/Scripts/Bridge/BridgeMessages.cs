@@ -40,6 +40,8 @@ namespace AGL3D.Bridge
         public string etat;
         /// <summary>En mode Comparer, l'élément passe progressivement au rouge.</summary>
         public bool degrade;
+        /// <summary>Vrai : pas d'étiquette (porte intérieure). Le passage au rouge reste.</summary>
+        public bool sansEtiquette;
     }
 
     [Serializable]
@@ -77,7 +79,7 @@ namespace AGL3D.Bridge
 
     /// <summary>Pièce du plan d'un logement construit (docs/constructeur.md), en mètres.</summary>
     [Serializable]
-    public class PlanPiece
+    public class PlanRoom
     {
         public string key;
         public string label;
@@ -96,7 +98,7 @@ namespace AGL3D.Bridge
 
     /// <summary>Objet du catalogue posé dans le plan.</summary>
     [Serializable]
-    public class PlanObjet
+    public class PlanItem
     {
         /// <summary>"&lt;pieceKey&gt;.&lt;suffixe&gt;".</summary>
         public string key;
@@ -117,8 +119,8 @@ namespace AGL3D.Bridge
     {
         /// <summary>Vrai : affiche l'appartement de démo et ignore le reste.</summary>
         public bool demo;
-        public PlanPiece[] pieces;
-        public PlanObjet[] objets;
+        public PlanRoom[] pieces;
+        public PlanItem[] objets;
     }
 
     [Serializable]
@@ -161,7 +163,7 @@ namespace AGL3D.Bridge
 
     /// <summary>Revêtement de sol ou de murs proposé pour une pièce, envoyé dans ready.</summary>
     [Serializable]
-    public class RevetementItem
+    public class FinishItem
     {
         public string id;
         public string label;
@@ -174,7 +176,7 @@ namespace AGL3D.Bridge
     {
         public string[] keys;
         public CatalogueItem[] catalogue;
-        public RevetementItem[] revetements;
+        public FinishItem[] revetements;
     }
 
     /// <summary>Clés des éléments présents après un loadPlan.</summary>

@@ -120,8 +120,8 @@ Exemple :
 
 ## Constructeur d'appartement
 
-Le module de construction d'un logement ajoute des messages, décrits en détail dans
-[constructeur.md](constructeur.md) :
+Un logement construit (pièces et objets posés depuis Vue) ajoute ces messages. Les types
+`PlanPiece` et `PlanObjet` sont décrits dans `web/src/types/edl.ts` :
 
 | Sens         | Type               | Contenu |
 | ------------ | ------------------ | ------- |

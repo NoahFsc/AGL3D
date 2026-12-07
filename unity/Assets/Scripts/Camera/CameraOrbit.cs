@@ -5,7 +5,8 @@ using UnityEngine.InputSystem;
 namespace AGL3D
 {
     /// <summary>
-    /// Caméra en orbite autour de l'appartement : clic droit pour tourner, molette pour zoomer.
+    /// Caméra en orbite autour de l'appartement : clic droit pour tourner, molette pour zoomer,
+    /// ZQSD (WASD en QWERTY) ou flèches pour la faire glisser au-dessus du plan.
     /// Elle reste au-dessus des murs (<see cref="CameraObstacle"/>). <see cref="MoveTo"/> l'amène
     /// vers une autre vue, <see cref="Follow"/> la place derrière un objet qui se déplace.
     /// </summary>
@@ -38,6 +39,17 @@ namespace AGL3D
         [Header("Lissage")]
         [Tooltip("Temps de réponse en secondes : plus petit = plus nerveux.")]
         [SerializeField] private float smoothTime = 0.1f;
+
+        [Header("Déplacement au clavier")]
+        [Tooltip("Vitesse de glissement, en fraction de la distance par seconde.")]
+        [SerializeField] private float panSpeed = 0.3f;
+        [Tooltip("Demi-côté de la zone de glissement par défaut (appartement de démo), en mètres.")]
+        [SerializeField] private float defaultPanExtent = 3f;
+
+        /// <summary>Zone du sol où la cible peut glisser : l'emprise du logement.</summary>
+        private Bounds panArea;
+        /// <summary>Cible de départ, centre de l'appartement de démo.</summary>
+        private Vector3 homeCenter;
 
         private float currentYaw, currentPitch, currentDistance;
         private float? wallTop;
@@ -110,6 +122,16 @@ namespace AGL3D
         /// </summary>
         public void RefreshScene(float neededDistance)
         {
+            RefreshScene(neededDistance, new Bounds(homeCenter, Vector3.one * (2f * defaultPanExtent)));
+        }
+
+        /// <summary>
+        /// Comme <see cref="RefreshScene(float)"/>, et borne le glissement au clavier à
+        /// l'emprise au sol <paramref name="area"/> (repère du monde).
+        /// </summary>
+        public void RefreshScene(float neededDistance, Bounds area)
+        {
+            panArea = area;
             wallTop = null;
             maxDistance = Mathf.Max(baseMaxDistance, neededDistance);
             distance = Mathf.Clamp(distance, minDistance, maxDistance);
@@ -123,6 +145,8 @@ namespace AGL3D
             currentYaw = yaw;
             currentPitch = pitch;
             currentDistance = distance;
+            homeCenter = target;
+            panArea = new Bounds(homeCenter, Vector3.one * (2f * defaultPanExtent));
             Apply();
         }
 
@@ -138,6 +162,8 @@ namespace AGL3D
                 pitch = Mathf.Clamp(pitch - delta.y * rotateSpeed, MinPitchFor(distance, target), maxPitch);
             }
 
+            if (followed == null) Pan(Keyboard.current);
+
             float scroll = mouse.scroll.ReadValue().y;
             if (!Mathf.Approximately(scroll, 0f) && IsPointerInside(mouse))
             {
@@ -147,6 +173,37 @@ namespace AGL3D
                 // En se rapprochant, la caméra se redresse pour rester au-dessus des murs.
                 if (followed == null) pitch = Mathf.Max(pitch, MinPitchFor(distance, target));
             }
+        }
+
+        /// <summary>
+        /// Fait glisser la cible dans le plan du sol, dans l'axe de la caméra. Touches physiques :
+        /// Z Q S D sur un clavier AZERTY.
+        /// </summary>
+        private void Pan(Keyboard keyboard)
+        {
+            if (keyboard == null) return;
+            var input = Vector2.zero;
+            if (keyboard.wKey.isPressed || keyboard.upArrowKey.isPressed) input.y += 1f;
+            if (keyboard.sKey.isPressed || keyboard.downArrowKey.isPressed) input.y -= 1f;
+            if (keyboard.aKey.isPressed || keyboard.leftArrowKey.isPressed) input.x -= 1f;
+            if (keyboard.dKey.isPressed || keyboard.rightArrowKey.isPressed) input.x += 1f;
+            if (input == Vector2.zero) return;
+
+            var heading = Quaternion.Euler(0f, currentYaw, 0f);
+            var step = heading * new Vector3(input.x, 0f, input.y).normalized
+                * (panSpeed * Mathf.Max(distance, minDistance) * Time.unscaledDeltaTime);
+            var next = target + step;
+            // La cible peut partir d'une vue hors de la zone : elle n'y est ramenée que si elle s'en éloigne.
+            next.x = ClampToward(next.x, target.x, panArea.min.x, panArea.max.x);
+            next.z = ClampToward(next.z, target.z, panArea.min.z, panArea.max.z);
+            target = next;
+        }
+
+        private static float ClampToward(float next, float current, float min, float max)
+        {
+            if (next > max && next > current) return Mathf.Max(current, max);
+            if (next < min && next < current) return Mathf.Min(current, min);
+            return next;
         }
 
         private void LateUpdate()
