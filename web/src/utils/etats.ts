@@ -1,5 +1,5 @@
-/** Libellés et couleurs des badges d'état, partagés par la liste et la fiche de comparaison. */
-import type { Etat } from '@/types/edl'
+/** Libellés, couleurs et formats partagés par les fiches et les listes. */
+import type { Etat, Releve } from '@/types/edl'
 
 export const BADGES_ETAT: Record<Etat, { label: string; classes: string }> = {
   bon: { label: 'Bon', classes: 'bg-bon-100 text-bon-500' },
@@ -10,4 +10,14 @@ export const BADGES_ETAT: Record<Etat, { label: string; classes: string }> = {
 /** Nombre au format français, jusqu'à 3 décimales. */
 export function formaterNombre(valeur: number): string {
   return valeur.toLocaleString('fr-FR', { maximumFractionDigits: 3 })
+}
+
+/** Index d'un compteur avec son unité, ex. `1 234,5 m³`. */
+export function formaterReleve(releve: Releve): string {
+  return `${formaterNombre(releve.valeur)} ${releve.unite}`
+}
+
+/** Date ISO `AAAA-MM-JJ` en toutes lettres, ex. `3 mars 2026`. */
+export function formaterDate(iso: string): string {
+  return new Date(`${iso}T00:00:00`).toLocaleDateString('fr-FR', { dateStyle: 'long' })
 }

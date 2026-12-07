@@ -1,12 +1,10 @@
 <script setup lang="ts">
 /**
- * Liste complète du mode Comparer, sous la 3D, rangée par pièce (une colonne par pièce
- * quand la place le permet). La liste des défauts (`DefectList`) reste à droite de la 3D. Un élément dont l'état a changé montre
- * « avant → après » ; un élément inchangé montre son état une seule fois. Pour un
- * compteur, la ligne donne la consommation entre les deux relevés. Un clic sur une ligne
- * émet `ouvrir` pour ouvrir la fiche de comparaison de l'élément.
+ * Tous les éléments du mode Comparer, par pièce : « avant → après » si l'état a changé,
+ * la consommation pour un compteur.
  */
 import { computed } from 'vue'
+import IconeLucide from '@/components/IconeLucide.vue'
 import type { Edl, Element, ElementKey, Piece } from '@/types/edl'
 import { comparerElement } from '@/utils/comparaison'
 import { BADGES_ETAT, formaterNombre } from '@/utils/etats'
@@ -54,86 +52,72 @@ const nbAmeliores = computed(() => lignes.value.filter((l) => l.evolution === 'a
       </p>
     </header>
 
-    <!-- Sous la 3D, la liste a toute la largeur : une colonne par pièce. -->
     <div class="grid gap-x-8 gap-y-4 md:grid-cols-2 2xl:grid-cols-3">
-    <div v-for="groupe in groupes" :key="groupe.piece.key" class="flex flex-col gap-1">
-      <h3 class="px-2 font-semibold text-neutrals-300">{{ groupe.piece.label }}</h3>
-      <ul class="flex flex-col">
-        <li v-for="ligne in groupe.lignes" :key="ligne.element.key">
-          <button
-            type="button"
-            class="flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-sm px-2 py-2 text-left hover:bg-neutrals-50/40 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent-300"
-            :class="selection === ligne.element.key ? 'bg-neutrals-50/60 font-semibold' : ''"
-            :aria-current="selection === ligne.element.key ? 'true' : undefined"
-            @click="emit('ouvrir', ligne.element.key)"
-          >
-            <span class="min-w-0 flex-1">
-              <span class="block">{{ ligne.element.label }}</span>
-              <span
-                v-if="ligne.consommation !== null"
-                class="block text-caption"
-                :class="ligne.consommation < 0 ? 'text-mauvais-500' : 'text-neutrals-200'"
-              >
-                <template v-if="ligne.consommation < 0">Index de sortie plus petit qu'à l'entrée</template>
-                <template v-else>
-                  {{ formaterNombre(ligne.consommation) }}&nbsp;{{ ligne.apres?.releve?.unite }} consommés
-                </template>
+      <div v-for="groupe in groupes" :key="groupe.piece.key" class="flex flex-col gap-1">
+        <h3 class="px-2 font-semibold text-neutrals-300">{{ groupe.piece.label }}</h3>
+        <ul class="flex flex-col">
+          <li v-for="ligne in groupe.lignes" :key="ligne.element.key">
+            <button
+              type="button"
+              class="flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-sm px-2 py-2 text-left hover:bg-neutrals-50/40 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent-300"
+              :class="selection === ligne.element.key ? 'bg-neutrals-50/60 font-semibold' : ''"
+              :aria-current="selection === ligne.element.key ? 'true' : undefined"
+              @click="emit('ouvrir', ligne.element.key)"
+            >
+              <span class="min-w-0 flex-1">
+                <span class="block">{{ ligne.element.label }}</span>
+                <span
+                  v-if="ligne.consommation !== null"
+                  class="block text-caption"
+                  :class="ligne.consommation < 0 ? 'text-mauvais-500' : 'text-neutrals-200'"
+                >
+                  <template v-if="ligne.consommation < 0"
+                    >Index de sortie plus petit qu'à l'entrée</template
+                  >
+                  <template v-else>
+                    {{ formaterNombre(ligne.consommation) }}&nbsp;{{ ligne.apres?.releve?.unite }}
+                    consommés
+                  </template>
+                </span>
+                <span
+                  v-else-if="ligne.evolution === 'incomplet' && (ligne.avant || ligne.apres)"
+                  class="block text-caption text-neutrals-200"
+                >
+                  Noté à {{ ligne.avant ? "l'entrée" : 'la sortie' }} seulement
+                </span>
               </span>
-              <span
-                v-else-if="ligne.evolution === 'incomplet' && (ligne.avant || ligne.apres)"
-                class="block text-caption text-neutrals-200"
-              >
-                Noté à {{ ligne.avant ? "l'entrée" : 'la sortie' }} seulement
-              </span>
-            </span>
 
-            <!-- Avant → après, seulement si l'état a changé. -->
-            <span
-              v-if="ligne.avant && ligne.apres && ligne.evolution !== 'identique'"
-              class="flex shrink-0 items-center gap-1"
-              :aria-label="`${BADGES_ETAT[ligne.avant.etat].label} à l'entrée, ${BADGES_ETAT[ligne.apres.etat].label} à la sortie`"
-            >
               <span
-                class="rounded-full px-2 py-0.5 text-caption font-semibold opacity-70"
-                :class="BADGES_ETAT[ligne.avant.etat].classes"
+                v-if="ligne.avant && ligne.apres && ligne.evolution !== 'identique'"
+                class="flex shrink-0 items-center gap-1"
+                :aria-label="`${BADGES_ETAT[ligne.avant.etat].label} à l'entrée, ${BADGES_ETAT[ligne.apres.etat].label} à la sortie`"
               >
-                {{ BADGES_ETAT[ligne.avant.etat].label }}
+                <span
+                  class="rounded-full px-2 py-0.5 text-caption font-semibold opacity-70"
+                  :class="BADGES_ETAT[ligne.avant.etat].classes"
+                >
+                  {{ BADGES_ETAT[ligne.avant.etat].label }}
+                </span>
+                <IconeLucide nom="arrow-right" :taille="14" class="text-neutrals-200" />
+                <span
+                  class="rounded-full px-2 py-0.5 text-caption font-semibold"
+                  :class="BADGES_ETAT[ligne.apres.etat].classes"
+                >
+                  {{ BADGES_ETAT[ligne.apres.etat].label }}
+                </span>
               </span>
-              <!-- Lucide « arrow-right » -->
-              <svg
-                class="text-neutrals-200"
-                width="14"
-                height="14"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                aria-hidden="true"
-              >
-                <path d="M5 12h14" />
-                <path d="m12 5 7 7-7 7" />
-              </svg>
               <span
-                class="rounded-full px-2 py-0.5 text-caption font-semibold"
-                :class="BADGES_ETAT[ligne.apres.etat].classes"
+                v-else-if="ligne.apres ?? ligne.avant"
+                class="shrink-0 rounded-full px-2 py-0.5 text-caption font-semibold"
+                :class="BADGES_ETAT[(ligne.apres ?? ligne.avant)!.etat].classes"
               >
-                {{ BADGES_ETAT[ligne.apres.etat].label }}
+                {{ BADGES_ETAT[(ligne.apres ?? ligne.avant)!.etat].label }}
               </span>
-            </span>
-            <span
-              v-else-if="ligne.apres ?? ligne.avant"
-              class="shrink-0 rounded-full px-2 py-0.5 text-caption font-semibold"
-              :class="BADGES_ETAT[(ligne.apres ?? ligne.avant)!.etat].classes"
-            >
-              {{ BADGES_ETAT[(ligne.apres ?? ligne.avant)!.etat].label }}
-            </span>
-            <span v-else class="shrink-0 text-caption text-neutrals-200">Non noté</span>
-          </button>
-        </li>
-      </ul>
-    </div>
+              <span v-else class="shrink-0 text-caption text-neutrals-200">Non noté</span>
+            </button>
+          </li>
+        </ul>
+      </div>
     </div>
   </section>
 </template>

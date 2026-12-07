@@ -1,8 +1,4 @@
-/**
- * Contrat de messages Vue <-> Unity.
- * Référence : docs/contrat-messages.md. Toute modification passe par ce document
- * et par `unity/Assets/Scripts/Bridge/BridgeMessages.cs`.
- */
+/** Contrat de messages Vue <-> Unity (docs/contrat-messages.md, miroir de BridgeMessages.cs). */
 import type { ElementKey, Etat, PieceKey } from './edl'
 
 /** Mode d'affichage. `accueil` : la maquette tourne lentement, vue d'ensemble. */
@@ -32,7 +28,7 @@ export interface VueToUnityPayloads {
   focusRoom: { room: CibleCamera }
   focusElement: { key: ElementKey }
   select: { key: ElementKey | null }
-  /** Pilotage du lapin au clavier, caméra en vue de dessus. */
+  /** Pilotage du lapin au clavier, caméra derrière lui. */
   controleLapin: { actif: boolean }
 }
 

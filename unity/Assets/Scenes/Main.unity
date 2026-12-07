@@ -147,7 +147,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: d97790f06b1f94998a24e2e1c293ecec, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::AGL3D.LotC.RotationAccueil
+  m_EditorClassIdentifier: Assembly-CSharp::AGL3D.RotationAccueil
   maquette: {fileID: 492807858674541434}
   vitesse: 8
   dureeRetour: 1
@@ -1605,7 +1605,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 9f03734570e0c4ed39b29cdf51d0d749, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::AGL3D.LotC.PointMarkers
+  m_EditorClassIdentifier: Assembly-CSharp::AGL3D.PointMarkers
   modele: {fileID: 8198339860699713744, guid: daa62721ce97f46c8ade0e11b4652bc7, type: 3}
 --- !u!4 &1404564147
 Transform:

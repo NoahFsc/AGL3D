@@ -1,7 +1,4 @@
-/**
- * Modèle de données d'un état des lieux (EDL).
- * Miroir de public/data/<dossier>/<dossier>.json : garder les deux synchronisés.
- */
+/** Modèle de données d'un état des lieux (EDL), miroir de `public/data/<dossier>/<dossier>.json`. */
 
 /** Clé de pièce, ex. `salon`. */
 export type PieceKey = string

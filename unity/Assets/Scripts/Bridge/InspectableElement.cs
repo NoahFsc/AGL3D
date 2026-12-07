@@ -7,10 +7,8 @@ using System.Text.RegularExpressions;
 namespace AGL3D.Bridge
 {
     /// <summary>
-    /// Marque un objet de la maquette comme élément d'état des lieux.
-    /// <see cref="Key"/> est la clé stable partagée avec les données JSON côté Vue
-    /// (ex. "salon.mur-ouest") : ne jamais la renommer sans mettre à jour le JSON.
-    /// Un Collider est requis pour le picking.
+    /// Élément d'état des lieux cliquable. <see cref="Key"/> est la clé partagée avec les
+    /// données de la page, ex. "salon.mur-ouest".
     /// </summary>
     [DisallowMultipleComponent]
     [RequireComponent(typeof(Collider))]

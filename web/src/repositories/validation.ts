@@ -1,8 +1,4 @@
-/**
- * Vérification des données lues par `JsonRepository` : le fichier `<dossier>.json` et les
- * constats gardés dans le navigateur. Le JSON vient de l'extérieur du code, TypeScript ne
- * le vérifie pas : on contrôle sa forme avant de lui faire confiance.
- */
+/** Vérifie la forme du fichier `<dossier>.json` et des constats lus dans le navigateur. */
 import { ETATS, type Dossier, type Edl } from '@/types/edl'
 
 const CATEGORIES = ['mur', 'sol', 'ouvrant', 'equipement', 'compteur', 'rangement']
@@ -160,7 +156,9 @@ function verifierEdls(v: Verif, data: unknown, chemin: string, elements?: Set<st
     }
     if (!v.tableau(edl.constats, `${c}.constats`)) return
     const vus = new Set<string>()
-    edl.constats.forEach((constat, j) => verifierConstat(v, constat, `${c}.constats[${j}]`, vus, elements))
+    edl.constats.forEach((constat, j) =>
+      verifierConstat(v, constat, `${c}.constats[${j}]`, vus, elements),
+    )
   })
 }
 
@@ -176,7 +174,8 @@ function verifierConstat(
     if (elements && !elements.has(constat.elementKey)) {
       v.ajouter(`${chemin}.elementKey`, `élément "${constat.elementKey}" absent de elements`)
     }
-    if (vus.has(constat.elementKey)) v.ajouter(`${chemin}.elementKey`, `"${constat.elementKey}" en double`)
+    if (vus.has(constat.elementKey))
+      v.ajouter(`${chemin}.elementKey`, `"${constat.elementKey}" en double`)
     vus.add(constat.elementKey)
   }
   v.parmi(constat.etat, ETATS, `${chemin}.etat`)

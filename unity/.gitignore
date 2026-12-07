@@ -139,7 +139,7 @@ Desktop.ini
 /[Aa]ssets/Resources/PerformanceTestRun*.json*
 
 # Packs de l'Asset Store : leur licence interdit de les publier dans un dépôt public.
-# Chacun les importe depuis son compte Unity (voir le README, « Packs de meubles »).
+# Chacun les importe depuis son compte Unity.
 /[Aa]ssets/LowPolyFurniturePackFree/
 /[Aa]ssets/LowPolyFurniturePackFree.meta
 /[Aa]ssets/Furniture Mega Pack/

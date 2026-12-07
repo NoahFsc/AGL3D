@@ -9,11 +9,8 @@ using System.Runtime.InteropServices;
 namespace AGL3D.Bridge
 {
     /// <summary>
-    /// Point d'entrée unique des messages Vue -> Unity et de sortie Unity -> Vue.
-    /// Doit être posé sur un GameObject nommé exactement "WebBridge" dans la scène
-    /// principale : Vue appelle <c>SendMessage("WebBridge", "Receive", json)</c>.
-    /// Les autres systèmes (caméra, marqueurs, picking) s'abonnent aux événements C#
-    /// ci-dessous plutôt que de parser du JSON eux-mêmes.
+    /// Reçoit les messages de la page et les redistribue en événements C#, puis envoie ceux de
+    /// Unity. Posé sur le GameObject "WebBridge", que la page appelle avec SendMessage.
     /// </summary>
     [DisallowMultipleComponent]
     public class WebBridge : MonoBehaviour
@@ -51,19 +48,15 @@ namespace AGL3D.Bridge
             }
 
 #if UNITY_WEBGL && !UNITY_EDITOR
-            // Laisse le clavier aux champs de la page Vue (recherche, formulaires…).
+            // Le clavier reste aux champs de la page.
             WebGLInput.captureAllKeyboardInput = false;
 #endif
         }
 
         private IEnumerator Start()
         {
-            // La page répond à ready tout de suite, pendant l'appel à Emit : init et les
-            // messages en attente arrivent avant la fin de cette méthode. On attend donc
-            // une image, pour que tous les scripts aient fait leur Start et se soient
-            // abonnés aux événements ci-dessus.
+            // Une image d'attente : tous les scripts se sont abonnés avant que la page réponde.
             yield return null;
-            // Les InspectableElement s'enregistrent dans leur OnEnable, donc bien avant.
             Emit("ready", new ReadyPayload { keys = InspectableElement.All.Select(e => e.Key).ToArray() });
         }
 
@@ -113,7 +106,7 @@ namespace AGL3D.Bridge
 
         /* ----------------------------- Unity -> Vue ----------------------------- */
 
-        /// <summary>Envoie un message à la page. No-op (log) dans l'Éditeur.</summary>
+        /// <summary>Envoie un message à la page (simple log dans l'Éditeur).</summary>
         public static void Emit(string type, object payload)
         {
             var json = payload != null ? JsonUtility.ToJson(payload) : string.Empty;
@@ -124,14 +117,13 @@ namespace AGL3D.Bridge
 #endif
         }
 
-        /// <summary>Raccourci pour le picking : convertit une position écran Unity en coordonnées normalisées du contrat.</summary>
+        /// <summary>Envoie pointSelected avec la position du clic, normalisée et origine en haut à gauche.</summary>
         public static void EmitPointSelected(string key, Vector2 screenPosition)
         {
             Emit("pointSelected", new PointSelectedPayload
             {
                 key = key,
                 x = Mathf.Clamp01(screenPosition.x / Screen.width),
-                // Unity : origine en bas à gauche ; contrat : en haut à gauche.
                 y = Mathf.Clamp01(1f - screenPosition.y / Screen.height),
             });
         }
