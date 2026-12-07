@@ -337,7 +337,7 @@ namespace AGL3D.EditorTools
         }
 
         /// <summary>
-        /// Coin télé face au canapé, table basse devant lui, fauteuil côté fenêtre, lampadaire et
+        /// Coin télé face au canapé, table basse au centre du tapis, fauteuil côté fenêtre, lampadaire et
         /// plante dans les coins nord. Décor : pas de clé.
         /// </summary>
         private static void LivingRoomFurniture(GameObject apartment)
@@ -368,16 +368,20 @@ namespace AGL3D.EditorTools
             float xTv = Mathf.Max(room.xMin + 0.4f + 0.7f, (room.xMin + xDoor) / 2f);
             PlaceDecor(apartment, "Salon_Television", tv, new Vector3(xTv, 0f, room.zMin + slack), Quaternion.identity);
 
-            // Table basse ronde (Mega Pack) sur le tapis, devant le canapé.
+            // Table basse ronde (Mega Pack) au centre du tapis, ou devant le canapé s'il n'y a pas de tapis.
             var coffeeTable = Decor("Salon/TableBasse", root =>
             {
                 var m = InstanceMega("Tables/Table36", root);
                 FitTo(m, root, width: 0.75f, height: 0.4f, depth: 0.75f);
             });
             const float tableRadius = 0.375f;
-            float zTable = sofa.min.z - 0.45f - tableRadius;
+            var rugT = t.Find("Elements/salon/salon.sol/Tapis");
+            var tableCenter = rugT != null
+                ? LocalLimits(rugT, t).center
+                : new Vector3(sofa.center.x, 0f, sofa.min.z - 0.45f - tableRadius);
+            float zTable = tableCenter.z;
             // L'origine de la table est son bord nord.
-            PlaceDecor(apartment, "Salon_TableBasse", coffeeTable, new Vector3(sofa.center.x, 0f, zTable + tableRadius), Quaternion.Euler(0f, 180f, 0f));
+            PlaceDecor(apartment, "Salon_TableBasse", coffeeTable, new Vector3(tableCenter.x, 0f, zTable + tableRadius), Quaternion.Euler(0f, 180f, 0f));
 
             // Fauteuil gris (Mega Pack) côté fenêtre, tourné vers la table basse (+x).
             var armchair = Decor("Salon/Fauteuil", root =>

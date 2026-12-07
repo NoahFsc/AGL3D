@@ -147,7 +147,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: d97790f06b1f94998a24e2e1c293ecec, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::AGL3D.RotationAccueil
+  m_EditorClassIdentifier: Assembly-CSharp::AGL3D.HomeTurntable
   model: {fileID: 492807858674541434}
   speed: 8
   returnDuration: 1
