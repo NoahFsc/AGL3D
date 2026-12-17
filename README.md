@@ -5,7 +5,8 @@ maquette 3D d'appartement : on clique sur un élément, on note son état, et un
 coloré apparaît dessus. On refait l'inspection à la sortie du locataire, puis le mode
 Comparer fait passer au rouge ce qui s'est dégradé.
 
-Le [cahier des charges](docs/cahier-des-charges.pdf) décrit le comportement attendu.
+Le [cahier des charges](<docs/Cahier des charges.pdf>) décrit le comportement attendu, et le
+[journal de bord](<docs/Journal de bord.pdf>) le travail de chaque séance.
 
 ## Fonctionnalités
 
@@ -20,8 +21,16 @@ Le [cahier des charges](docs/cahier-des-charges.pdf) décrit le comportement att
 - **Navigation** : vue d'ensemble, salon, chambre, cuisine ; la caméra reste au-dessus des
   murs.
 - **Le lapin** : il se promène dans l'appartement, et on peut le piloter au clavier.
-- **Enregistrement** : les constats restent dans le navigateur. Un bouton charge un jeu de
-  démo avec une entrée et une sortie.
+- **Constructeur** : en plus du T2 de démo, on crée son propre logement. Les pièces se
+  tracent sur un plan 2D, puis se déplacent et se redimensionnent ; un catalogue de
+  18 objets (portes, fenêtres, compteurs, mobilier) se pose en 3D, et chaque pièce reçoit
+  un sol et des murs au choix. Le logement construit s'inspecte comme la démo.
+- **Logements** : un sélecteur passe de la démo à un logement construit, en crée ou en
+  supprime un.
+- **Plein écran** : la 3D et ses boutons passent en plein écran, Échap en sort.
+- **Enregistrement** : les logements et les constats sont gardés par un petit serveur
+  SQLite, ou dans le navigateur sans serveur. Un bouton charge un jeu de démo avec une
+  entrée et une sortie.
 
 | Action | Résultat |
 | ------ | -------- |
@@ -30,11 +39,14 @@ Le [cahier des charges](docs/cahier-des-charges.pdf) décrit le comportement att
 | Clic sur un élément ou son repère | Ouvrir sa fiche |
 | Échap, ou clic dans le vide | Fermer la fiche |
 | ZQSD ou flèches, Maj, Espace | Piloter le lapin : avancer, courir, sauter |
+| ZQSD ou flèches, sans le lapin | Faire glisser la caméra au-dessus du plan |
+| Glisser sur le plan 2D (Construire) | Tracer, déplacer ou redimensionner une pièce |
+| Clic après un choix dans le catalogue | Poser l'objet ; R le tourne, Échap annule |
 
 ## Architecture
 
 La 3D est un projet Unity 6 (URP) exporté en WebGL. Une application Vue 3 l'affiche, gère
-les fiches et enregistre les constats. Les deux échangent des messages JSON décrits dans
+les fiches et enregistre les constats auprès d'un petit serveur Node et SQLite. Les deux échangent des messages JSON décrits dans
 le [contrat de messages](docs/contrat-messages.md).
 
 ```
@@ -56,12 +68,14 @@ unity/Assets/
 └── Scenes/Main.unity  Seule scène du build
 
 web/src/
-├── App.vue            Page d'état des lieux
-├── components/        Fiches, listes, boutons posés sur la 3D
+├── App.vue            Page d'état des lieux et du constructeur
+├── components/        Fiches, listes, boutons posés sur la 3D, plan 2D, catalogue
 ├── composables/       Chargement du build Unity et file de messages
-├── repositories/      Accès aux données (JSON du logement, constats du navigateur)
+├── repositories/      Accès aux données (serveur, ou JSON du logement et navigateur)
 ├── types/             Modèle d'un état des lieux, contrat de messages
-└── utils/             Comparaison entrée/sortie, formats
+└── utils/             Comparaison entrée/sortie, géométrie du plan, formats
+
+web/server/            Serveur de persistance (Node et SQLite)
 ```
 
 Chaque objet cliquable porte un `InspectableElement` avec une clé stable, par exemple
