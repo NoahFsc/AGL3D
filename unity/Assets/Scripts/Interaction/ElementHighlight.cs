@@ -18,6 +18,8 @@ namespace AGL3D
         private struct Target
         {
             public Renderer Renderer;
+            /// <summary>Sous-maillage teinté : chacun garde sa couleur (lames d'un parquet).</summary>
+            public int MaterialIndex;
             public int PropertyId;
             public Color BaseColor;
         }
@@ -58,21 +60,42 @@ namespace AGL3D
         private void Awake()
         {
             block = new MaterialPropertyBlock();
+            CollectTargets();
+            enabled = false;
+        }
+
+        /// <summary>
+        /// Relit les rendus de l'élément, quand ils ont changé (murs reconstruits autour d'une
+        /// ouverture), et leur applique la teinte en cours.
+        /// </summary>
+        public void RefreshTargets()
+        {
+            if (block == null) return;
+            CollectTargets();
+            Apply();
+        }
+
+        private void CollectTargets()
+        {
+            targets.Clear();
             var renderers = GetComponents<Renderer>();
             if (renderers.Length == 0) renderers = GetComponentsInChildren<Renderer>();
 
             foreach (var r in renderers)
             {
                 if (r.GetComponent<TextMesh>() != null) continue;
-                var material = r.sharedMaterial;
-                if (material == null) continue;
-                int id = material.HasProperty(BaseColorId) ? BaseColorId
-                    : material.HasProperty(ColorId) ? ColorId
-                    : -1;
-                if (id < 0) continue;
-                targets.Add(new Target { Renderer = r, PropertyId = id, BaseColor = material.GetColor(id) });
+                var materials = r.sharedMaterials;
+                for (int i = 0; i < materials.Length; i++)
+                {
+                    var material = materials[i];
+                    if (material == null) continue;
+                    int id = material.HasProperty(BaseColorId) ? BaseColorId
+                        : material.HasProperty(ColorId) ? ColorId
+                        : -1;
+                    if (id < 0) continue;
+                    targets.Add(new Target { Renderer = r, MaterialIndex = i, PropertyId = id, BaseColor = material.GetColor(id) });
+                }
             }
-            enabled = false;
         }
 
         private void Update()
@@ -100,9 +123,9 @@ namespace AGL3D
             foreach (var t in targets)
             {
                 if (t.Renderer == null) continue;
-                t.Renderer.GetPropertyBlock(block);
+                t.Renderer.GetPropertyBlock(block, t.MaterialIndex);
                 block.SetColor(t.PropertyId, Color.Lerp(t.BaseColor, color, amount));
-                t.Renderer.SetPropertyBlock(block);
+                t.Renderer.SetPropertyBlock(block, t.MaterialIndex);
             }
         }
     }

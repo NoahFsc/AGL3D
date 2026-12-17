@@ -40,3 +40,6 @@ __screenshots__/
 
 # Build WebGL Unity (généré par unity/, non versionné)
 /public/unity/
+
+# Base SQLite du serveur de persistance (web/server)
+/data/

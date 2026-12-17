@@ -1,0 +1,198 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 13ddeba07393545ddaf03e2d735cb61a, type: 3}
+  m_Name: Catalogue
+  m_EditorClassIdentifier: Assembly-CSharp::AGL3D.PlanCatalog
+  entries:
+  - id: porte
+    label: Porte
+    category: ouvrant
+    unit: 
+    wallMounted: 1
+    throughWall: 1
+    prefab: {fileID: 949962385565721760, guid: 99289371cf48d490e958110bab025ce3, type: 3}
+  - id: fenetre
+    label: "Fen\xEAtre"
+    category: ouvrant
+    unit: 
+    wallMounted: 1
+    throughWall: 1
+    prefab: {fileID: 4814587777998863959, guid: 74bf05f4e2d604ad7936705fe2e9c327, type: 3}
+  - id: compteur-eau
+    label: Compteur d'eau
+    category: compteur
+    unit: "m\xB3"
+    wallMounted: 1
+    throughWall: 0
+    prefab: {fileID: 1486486588258946411, guid: ff406e4c82c4d4904883f249ceff0be8, type: 3}
+  - id: compteur-electricite
+    label: "Compteur d'\xE9lectricit\xE9"
+    category: compteur
+    unit: kWh
+    wallMounted: 1
+    throughWall: 0
+    prefab: {fileID: 235905037355098083, guid: 189291450cf80461095136b6d1f442e1, type: 3}
+  - id: placard
+    label: Placard
+    category: rangement
+    unit: 
+    wallMounted: 1
+    throughWall: 0
+    prefab: {fileID: 3725064619597014487, guid: 60c0180933123471ca17821f78f1fc90, type: 3}
+  - id: evier
+    label: "\xC9vier"
+    category: equipement
+    unit: 
+    wallMounted: 1
+    throughWall: 0
+    prefab: {fileID: 3965496796714220237, guid: 257df6aa532184e129c54a4b56280ce2, type: 3}
+  - id: plan-de-travail
+    label: Plan de travail
+    category: equipement
+    unit: 
+    wallMounted: 1
+    throughWall: 0
+    prefab: {fileID: 5672445668175852447, guid: 459b9b69636d74591be017c22cf4e8db, type: 3}
+  - id: refrigerateur
+    label: "R\xE9frig\xE9rateur"
+    category: equipement
+    unit: 
+    wallMounted: 1
+    throughWall: 0
+    prefab: {fileID: 2135700297470788917, guid: 73c02c307d62944c79f133ff617c8a5b, type: 3}
+  - id: lit
+    label: Lit
+    category: mobilier
+    unit: 
+    wallMounted: 0
+    throughWall: 0
+    prefab: {fileID: 6259853537978119035, guid: 5d310c6cd77cb4573940a26aad36d92b, type: 3}
+  - id: chevet
+    label: Table de chevet
+    category: mobilier
+    unit: 
+    wallMounted: 0
+    throughWall: 0
+    prefab: {fileID: 2079514566897453304, guid: 858e2dc66d7bb416488e12459518d4dd, type: 3}
+  - id: bureau
+    label: Bureau
+    category: mobilier
+    unit: 
+    wallMounted: 0
+    throughWall: 0
+    prefab: {fileID: 4910697171645176135, guid: dff102b0ffe1f404f985e2574d849174, type: 3}
+  - id: canape
+    label: "Canap\xE9"
+    category: mobilier
+    unit: 
+    wallMounted: 0
+    throughWall: 0
+    prefab: {fileID: 4461280856094755125, guid: 7ed4fdacb5da149298ce8565a6605be6, type: 3}
+  - id: fauteuil
+    label: Fauteuil
+    category: mobilier
+    unit: 
+    wallMounted: 0
+    throughWall: 0
+    prefab: {fileID: 4902733662923889078, guid: f3e84765eff664663b3936c7d8c0a057, type: 3}
+  - id: table-basse
+    label: Table basse
+    category: mobilier
+    unit: 
+    wallMounted: 0
+    throughWall: 0
+    prefab: {fileID: 7413548055996760342, guid: 9550cfba06a8c4941b56913806683e47, type: 3}
+  - id: television
+    label: "Meuble t\xE9l\xE9"
+    category: mobilier
+    unit: 
+    wallMounted: 0
+    throughWall: 0
+    prefab: {fileID: 774552652112713669, guid: 8d24360ee5e984046bd583d5955b4029, type: 3}
+  - id: table
+    label: Table et chaises
+    category: mobilier
+    unit: 
+    wallMounted: 0
+    throughWall: 0
+    prefab: {fileID: 6434436741229547917, guid: 69e567d97963a47698abdf4d8f33322c, type: 3}
+  - id: lampadaire
+    label: Lampadaire
+    category: mobilier
+    unit: 
+    wallMounted: 0
+    throughWall: 0
+    prefab: {fileID: 6536933990698982171, guid: 92bebb2ecb7624373bb74c2fd87cdf8c, type: 3}
+  - id: plante
+    label: Plante
+    category: mobilier
+    unit: 
+    wallMounted: 0
+    throughWall: 0
+    prefab: {fileID: 807661232814534478, guid: 343a23fac2adb4529b8210ccf8ecc37d, type: 3}
+  finishes:
+  - id: uni
+    label: Sol uni
+    target: sol
+    pattern: 0
+    baseMaterial: {fileID: 2100000, guid: 863594738971a408e82eff225a86e409, type: 2}
+    parts: []
+  - id: parquet-chene
+    label: "Parquet ch\xEAne"
+    target: sol
+    pattern: 1
+    baseMaterial: {fileID: 2100000, guid: eb194b50a6bf541e1aa080359bc3341e, type: 2}
+    parts:
+    - {fileID: 2100000, guid: 28f3cf117953b4c3a9ad7d5de7317d2f, type: 2}
+    - {fileID: 2100000, guid: a0d941aae65fe4194a0b6883bcbe9fd6, type: 2}
+    - {fileID: 2100000, guid: eb194b50a6bf541e1aa080359bc3341e, type: 2}
+  - id: parquet-clair
+    label: Parquet clair
+    target: sol
+    pattern: 2
+    baseMaterial: {fileID: 2100000, guid: b5e5bd88a34b142e4a7a9158f412b52c, type: 2}
+    parts:
+    - {fileID: 2100000, guid: 2cc8185a10246425cbc43215c7bff9d0, type: 2}
+    - {fileID: 2100000, guid: b5b32841a486f47cfa47af7938a69cca, type: 2}
+    - {fileID: 2100000, guid: b5e5bd88a34b142e4a7a9158f412b52c, type: 2}
+  - id: carrelage
+    label: Carrelage
+    target: sol
+    pattern: 3
+    baseMaterial: {fileID: 2100000, guid: 5edbf2aed84484a639ef69300947dde2, type: 2}
+    parts:
+    - {fileID: 2100000, guid: 5229e18e4045f49628850e1870059d56, type: 2}
+    - {fileID: 2100000, guid: 6c5f3960ce52d4295a130e367a67bdaf, type: 2}
+  - id: blanc
+    label: Peinture blanche
+    target: murs
+    pattern: 0
+    baseMaterial: {fileID: 2100000, guid: fd5d2d43892e840ad8d8c1ac52d4fd92, type: 2}
+    parts: []
+  - id: beige
+    label: Peinture beige
+    target: murs
+    pattern: 0
+    baseMaterial: {fileID: 2100000, guid: 0dabe24f1df794deda2e78a148d57d78, type: 2}
+    parts: []
+  - id: vert-sauge
+    label: Vert sauge
+    target: murs
+    pattern: 0
+    baseMaterial: {fileID: 2100000, guid: f27029603d19249bcaed0217e085703e, type: 2}
+    parts: []
+  - id: bleu-gris
+    label: Bleu gris
+    target: murs
+    pattern: 0
+    baseMaterial: {fileID: 2100000, guid: 8e4fcb67ff67143de8b63ab9f6a62248, type: 2}
+    parts: []

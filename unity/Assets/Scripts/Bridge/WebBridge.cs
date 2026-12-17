@@ -25,6 +25,15 @@ namespace AGL3D.Bridge
         public event Action<FocusElementPayload> FocusElementReceived;
         public event Action<SelectPayload> SelectReceived;
         public event Action<RabbitControlPayload> RabbitControlReceived;
+        public event Action<LoadPlanPayload> LoadPlanReceived;
+        public event Action<StartPlacingPayload> StartPlacingReceived;
+        public event Action<StopPlacingPayload> StopPlacingReceived;
+
+        /// <summary>Catalogue des objets à poser, envoyé dans ready. Fourni par le constructeur.</summary>
+        public static CatalogueItem[] Catalogue { get; set; } = Array.Empty<CatalogueItem>();
+
+        /// <summary>Revêtements des pièces construites, envoyés dans ready. Fournis par le constructeur.</summary>
+        public static FinishItem[] Revetements { get; set; } = Array.Empty<FinishItem>();
 
 #if UNITY_WEBGL && !UNITY_EDITOR
         [DllImport("__Internal")]
@@ -57,7 +66,12 @@ namespace AGL3D.Bridge
         {
             // Une image d'attente : tous les scripts se sont abonnés avant que la page réponde.
             yield return null;
-            Emit("ready", new ReadyPayload { keys = InspectableElement.All.Select(e => e.Key).ToArray() });
+            Emit("ready", new ReadyPayload
+            {
+                keys = InspectableElement.All.Select(e => e.Key).ToArray(),
+                catalogue = Catalogue ?? Array.Empty<CatalogueItem>(),
+                revetements = Revetements ?? Array.Empty<FinishItem>(),
+            });
         }
 
         private void OnDestroy()
@@ -87,6 +101,9 @@ namespace AGL3D.Bridge
                 case "focusElement": Dispatch(json, FocusElementReceived); break;
                 case "select": Dispatch(json, SelectReceived); break;
                 case "controleLapin": Dispatch(json, RabbitControlReceived); break;
+                case "loadPlan": Dispatch(json, LoadPlanReceived); break;
+                case "startPlacing": Dispatch(json, StartPlacingReceived); break;
+                case "stopPlacing": Dispatch(json, StopPlacingReceived); break;
                 default:
                     Debug.LogWarning($"[WebBridge] Type de message inconnu : \"{header?.type}\"");
                     break;
@@ -137,6 +154,12 @@ namespace AGL3D.Bridge
         public static void EmitRoomChanged(string room)
         {
             Emit("roomChanged", new RoomChangedPayload { room = room });
+        }
+
+        /// <summary>Après un loadPlan : clés des éléments présents.</summary>
+        public static void EmitPlanLoaded(string[] keys)
+        {
+            Emit("planLoaded", new PlanLoadedPayload { keys = keys });
         }
     }
 }

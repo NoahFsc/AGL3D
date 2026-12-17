@@ -1,34 +1,43 @@
-import type { Constat, Dossier, Edl, TypeEdl } from '@/types/edl'
+import type { Constat, Dossier, Edl, Logement, TypeEdl } from '@/types/edl'
+import {
+  ajouterConstat,
+  completerDossier,
+  DossiersStatiques,
+  dossierVide,
+  idNouveauLogement,
+} from './communs'
 import type { EdlRepository } from './EdlRepository'
 import { validerDossier, validerEdls } from './validation'
 
 const STORAGE_PREFIX = 'agl3d:edls:'
+/** Liste des ids des logements construits. */
+const CLE_LOGEMENTS = 'agl3d:logements'
+/** Dossier complet d'un logement construit. */
+const PREFIXE_DOSSIER = 'agl3d:dossier:'
 
 /**
  * Implémentation sans serveur.
- * - Données de référence : fichier statique `<baseUrl>/<dossierId>/<dossierId>.json`.
+ * - Données de référence : fichier statique `<baseUrl>/<dossierId>/<dossierId>.json`, sauf
+ *   pour les logements construits, gardés dans `localStorage` (`agl3d:logements` et
+ *   `agl3d:dossier:<id>`).
  * - Constats saisis : `localStorage`, clé `agl3d:edls:<dossierId>`.
- * Les deux sont vérifiés à la lecture (`validation.ts`).
+ * Tout est vérifié à la lecture (`validation.ts`).
  */
 export class JsonRepository implements EdlRepository {
-  private readonly cache = new Map<string, Promise<Dossier>>()
+  private readonly statiques: DossiersStatiques
   /** Copie en mémoire, utilisée si le navigateur refuse le `localStorage`. */
-  private readonly memory = new Map<string, Edl[]>()
+  private readonly memory = new Map<string, string>()
 
   constructor(
-    private readonly baseUrl = `${import.meta.env.BASE_URL}data`,
+    baseUrl?: string,
     private readonly storage: Storage | null = safeLocalStorage(),
-  ) {}
+  ) {
+    this.statiques = new DossiersStatiques(baseUrl)
+  }
 
-  getDossier(dossierId: string): Promise<Dossier> {
-    let pending = this.cache.get(dossierId)
-    if (!pending) {
-      pending = this.fetchDossier(dossierId)
-      // On ne garde pas en cache un échec, pour permettre un nouvel essai.
-      pending.catch(() => this.cache.delete(dossierId))
-      this.cache.set(dossierId, pending)
-    }
-    return pending
+  async getDossier(dossierId: string): Promise<Dossier> {
+    if (this.idsLogements().includes(dossierId)) return this.lireLogement(dossierId)
+    return this.statiques.get(dossierId)
   }
 
   async listEdls(dossierId: string): Promise<Edl[]> {
@@ -37,12 +46,7 @@ export class JsonRepository implements EdlRepository {
 
   async saveConstat(dossierId: string, type: TypeEdl, constat: Constat): Promise<Edl> {
     const edls = this.read(dossierId)
-    let edl = edls.find((e) => e.type === type)
-    if (!edl) {
-      edl = { type, date: new Date().toISOString().slice(0, 10), constats: [] }
-      edls.push(edl)
-    }
-    edl.constats = [...edl.constats.filter((c) => c.elementKey !== constat.elementKey), constat]
+    const edl = ajouterConstat(edls, type, constat)
     this.write(dossierId, edls)
     return edl
   }
@@ -55,38 +59,94 @@ export class JsonRepository implements EdlRepository {
   }
 
   async reset(dossierId: string): Promise<void> {
-    this.memory.delete(dossierId)
+    this.supprimer(STORAGE_PREFIX + dossierId)
+  }
+
+  /* ------------------------ Logements construits ------------------------ */
+
+  async listLogements(): Promise<Logement[]> {
+    const logements: Logement[] = []
+    for (const id of this.idsLogements()) {
+      try {
+        logements.push(this.lireLogement(id).logement)
+      } catch (e) {
+        console.warn(`[JsonRepository] Logement "${id}" illisible, ignoré`, e)
+      }
+    }
+    return logements
+  }
+
+  async createLogement(libelle: string, adresse: string): Promise<Dossier> {
+    const ids = this.idsLogements()
+    const id = idNouveauLogement(libelle, ids)
+    const dossier = dossierVide(id, libelle, adresse)
+    // Un ancien logement du même id a pu laisser des constats.
+    this.supprimer(STORAGE_PREFIX + id)
+    const enregistre = await this.saveLogement(dossier)
+    this.ecrire(CLE_LOGEMENTS, JSON.stringify([...ids, id]))
+    return enregistre
+  }
+
+  async saveLogement(dossier: Dossier): Promise<Dossier> {
+    const complet = completerDossier(dossier)
+    this.ecrire(PREFIXE_DOSSIER + complet.logement.id, JSON.stringify(complet))
+    return complet
+  }
+
+  async deleteLogement(dossierId: string): Promise<void> {
+    const ids = this.idsLogements().filter((id) => id !== dossierId)
+    this.ecrire(CLE_LOGEMENTS, JSON.stringify(ids))
+    this.supprimer(PREFIXE_DOSSIER + dossierId)
+    this.supprimer(STORAGE_PREFIX + dossierId)
+  }
+
+  /** Efface les logements construits et tous les constats gardés dans le navigateur. */
+  async resetAll(): Promise<void> {
+    const cles = new Set<string>(this.memory.keys())
     try {
-      this.storage?.removeItem(STORAGE_PREFIX + dossierId)
+      for (let i = 0; i < (this.storage?.length ?? 0); i++) {
+        const cle = this.storage?.key(i)
+        if (cle) cles.add(cle)
+      }
     } catch {
-      // Stockage indisponible : la copie en mémoire suffit.
+      // Stockage indisponible : la mémoire suffit.
+    }
+    for (const cle of cles) {
+      if (
+        cle === CLE_LOGEMENTS ||
+        cle.startsWith(PREFIXE_DOSSIER) ||
+        cle.startsWith(STORAGE_PREFIX)
+      ) {
+        this.supprimer(cle)
+      }
     }
   }
 
-  private async fetchDossier(dossierId: string): Promise<Dossier> {
-    const id = encodeURIComponent(dossierId)
-    const url = `${this.baseUrl}/${id}/${id}.json`
-    const response = await fetch(url)
-    if (!response.ok) {
-      throw new Error(`Dossier "${dossierId}" introuvable (${response.status} sur ${url})`)
-    }
-    let data: unknown
+  private idsLogements(): string[] {
+    const raw = this.lire(CLE_LOGEMENTS)
+    if (!raw) return []
     try {
-      data = await response.json()
-    } catch (e) {
-      throw new Error(`Dossier "${dossierId}" : ${url} n'est pas du JSON valide`, { cause: e })
+      const ids: unknown = JSON.parse(raw)
+      if (Array.isArray(ids)) return ids.filter((id): id is string => typeof id === 'string')
+    } catch {
+      // Liste illisible : on repart d'une liste vide.
     }
-    return validerDossier(data, url)
+    console.warn('[JsonRepository] Liste des logements illisible, ignorée')
+    return []
   }
+
+  private lireLogement(dossierId: string): Dossier {
+    const cle = PREFIXE_DOSSIER + dossierId
+    const raw = this.lire(cle)
+    if (!raw) throw new Error(`Logement "${dossierId}" introuvable dans le navigateur`)
+    return validerDossier(JSON.parse(raw), `localStorage "${cle}"`)
+  }
+
+  /* ------------------------------ Stockage ------------------------------ */
 
   private read(dossierId: string): Edl[] {
     const key = STORAGE_PREFIX + dossierId
-    let raw: string | null | undefined
-    try {
-      raw = this.storage?.getItem(key)
-    } catch {
-      // Stockage indisponible : on se rabat sur la mémoire.
-    }
+    const raw = this.lire(key)
     if (raw) {
       try {
         return validerEdls(JSON.parse(raw), `localStorage "${key}"`)
@@ -95,16 +155,40 @@ export class JsonRepository implements EdlRepository {
         console.warn('[JsonRepository] Constats du navigateur ignorés', e)
       }
     }
-    return structuredClone(this.memory.get(dossierId) ?? [])
+    return []
   }
 
   private write(dossierId: string, edls: Edl[]): void {
-    this.memory.set(dossierId, structuredClone(edls))
+    this.ecrire(STORAGE_PREFIX + dossierId, JSON.stringify(edls))
+  }
+
+  /** Lit une clé du navigateur, ou sa copie en mémoire si le stockage est indisponible. */
+  private lire(cle: string): string | null {
     try {
-      this.storage?.setItem(STORAGE_PREFIX + dossierId, JSON.stringify(edls))
+      const raw = this.storage?.getItem(cle)
+      if (raw !== null && raw !== undefined) return raw
+    } catch {
+      // Stockage indisponible : on se rabat sur la mémoire.
+    }
+    return this.memory.get(cle) ?? null
+  }
+
+  private ecrire(cle: string, valeur: string): void {
+    this.memory.set(cle, valeur)
+    try {
+      this.storage?.setItem(cle, valeur)
     } catch (e) {
-      // Navigation privée ou quota dépassé : les constats restent en mémoire pour la session.
-      console.warn('[JsonRepository] Constats non enregistrés dans le navigateur', e)
+      // Navigation privée ou quota dépassé : les données restent en mémoire pour la session.
+      console.warn(`[JsonRepository] "${cle}" non enregistré dans le navigateur`, e)
+    }
+  }
+
+  private supprimer(cle: string): void {
+    this.memory.delete(cle)
+    try {
+      this.storage?.removeItem(cle)
+    } catch {
+      // Stockage indisponible : la copie en mémoire suffit.
     }
   }
 }

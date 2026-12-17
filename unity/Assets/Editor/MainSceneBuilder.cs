@@ -10,7 +10,8 @@ namespace AGL3D.EditorTools
 {
     /// <summary>
     /// Crée la scène principale <c>Main.unity</c>, seule scène du build, ou lui ajoute les
-    /// prefabs qui manquent (Appartement, CameraRig, Interaction).
+    /// prefabs qui manquent (Appartement, CameraRig, Interaction), puis y installe le
+    /// constructeur d'appartement (<see cref="PlanSetup"/>).
     /// </summary>
     public static class MainSceneBuilder
     {
@@ -37,6 +38,9 @@ namespace AGL3D.EditorTools
 
             AddToBuildSettings();
             AssetDatabase.SaveAssets();
+
+            // Constructeur d'appartement : catalogue, PlanBuilder et PlacementTool.
+            PlanSetup.All();
         }
 
         private static void CreateScene()

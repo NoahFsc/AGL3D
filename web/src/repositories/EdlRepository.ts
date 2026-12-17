@@ -1,4 +1,4 @@
-import type { Constat, Dossier, Edl, TypeEdl } from '@/types/edl'
+import type { Constat, Dossier, Edl, Logement, TypeEdl } from '@/types/edl'
 
 /**
  * Accès aux données d'état des lieux. Les composants passent toujours par cette interface,
@@ -23,4 +23,24 @@ export interface EdlRepository {
 
   /** Supprime les états des lieux enregistrés pour ce logement. */
   reset(dossierId: string): Promise<void>
+
+  /* ------------------------ Logements construits ------------------------ */
+
+  /** Logements construits par l'utilisateur, dans l'ordre de création. */
+  listLogements(): Promise<Logement[]>
+
+  /** Crée un logement vide (plan sans pièce) et renvoie son dossier. */
+  createLogement(libelle: string, adresse: string): Promise<Dossier>
+
+  /**
+   * Enregistre un logement construit. `pieces`, `elements` et la surface sont recalculés
+   * depuis `plan`. Renvoie le dossier enregistré.
+   */
+  saveLogement(dossier: Dossier): Promise<Dossier>
+
+  /** Supprime un logement construit et ses états des lieux. */
+  deleteLogement(dossierId: string): Promise<void>
+
+  /** Efface toutes les données : logements construits et constats de tous les logements. */
+  resetAll(): Promise<void>
 }

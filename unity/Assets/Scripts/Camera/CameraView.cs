@@ -24,6 +24,15 @@ namespace AGL3D
         public float Yaw => yaw;
         public float Pitch => pitch;
 
+        /// <summary>Règle une vue créée à l'exécution (constructeur d'appartement).</summary>
+        public void Configure(string viewKey, float viewDistance, float viewYaw, float viewPitch)
+        {
+            key = viewKey;
+            distance = viewDistance;
+            yaw = viewYaw;
+            pitch = viewPitch;
+        }
+
         public static CameraView Find(string viewKey)
         {
             return Registry.Find(v => v.key == viewKey);

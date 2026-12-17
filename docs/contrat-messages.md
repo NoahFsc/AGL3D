@@ -55,8 +55,9 @@ orange ou rouge. Dans `setPoints`, un état vide signale un élément pas encore
 repère est gris. Les repères des compteurs restent bleus quel que soit leur état. Le
 survol d'un élément utilise une autre couleur, pour ne pas le confondre avec un état.
 
-Le mode vaut `accueil`, `entree`, `sortie` ou `comparer`. En mode `accueil`, la caméra
-montre tout l'appartement et la maquette tourne lentement.
+Le mode vaut `accueil`, `entree`, `sortie`, `comparer` ou `construction`. En mode
+`accueil`, la caméra montre tout l'appartement et la maquette tourne lentement. En mode
+`construction` (logement construit), rien ne tourne et la caméra reste libre.
 
 Les coordonnées écran vont de 0 à 1 dans le canvas, avec l'origine en haut à gauche.
 Elles ne dépendent pas de la densité de pixels de l'écran. Pour placer une carte à
@@ -81,7 +82,7 @@ manquent d'un côté ou de l'autre.
 
 | Type           | Contenu                                                   | Ce que fait Unity |
 | -------------- | --------------------------------------------------------- | ----------------- |
-| `init`         | `{ dossierId: string, mode: "accueil" \| "entree" \| "sortie" \| "comparer" }` | Retire la sélection et applique le mode. En `accueil`, montre tout l'appartement et le fait tourner lentement. |
+| `init`         | `{ dossierId: string, mode: "accueil" \| "entree" \| "sortie" \| "comparer" \| "construction" }` | Retire la sélection et applique le mode. En `accueil`, montre tout l'appartement et le fait tourner lentement. |
 | `setPoints`    | `{ points: [{ key, label, etat, degrade }] }`             | Remplace tous les repères. Vue envoie tous les éléments du dossier, dans l'ordre de la liste, y compris sur l'accueil. Chaque point reçoit un repère coloré selon son `etat`, gris si `etat` est vide. En mode Comparer, les éléments avec `degrade: true` passent progressivement au rouge. Unity ignore une clé inconnue et affiche un avertissement. |
 | `focusRoom`    | `{ room: string }`, une clé de pièce ou `"overview"`      | Déplace la caméra vers la pièce en environ une seconde, puis envoie `roomChanged`. |
 | `focusElement` | `{ key: string }`                                         | Rapproche la caméra de l'élément. Sert à la liste des défauts en mode Comparer. |
@@ -104,7 +105,7 @@ Exemples :
 
 | Type            | Contenu                                  | Quand Unity l'envoie |
 | --------------- | ---------------------------------------- | -------------------- |
-| `ready`         | `{ keys: string[] }`                     | Une seule fois, au démarrage de `WebBridge`, avec les clés de tous les `InspectableElement` actifs. |
+| `ready`         | `{ keys: string[], catalogue: CatalogueItem[], revetements: Revetement[] }` | Une seule fois, au démarrage de `WebBridge`, avec les clés de tous les `InspectableElement` actifs, le catalogue et les revêtements du constructeur. |
 | `pointSelected` | `{ key: string, x: number, y: number }`  | Quand l'utilisateur clique sur un élément ou sur son repère. |
 | `deselected`    | `{}`                                     | Quand l'utilisateur clique dans le vide. Vue ferme la fiche. |
 | `roomChanged`   | `{ room: string }`                       | Quand la caméra a fini de se déplacer, après un `focusRoom` ou quand l'utilisateur change de pièce en naviguant librement. |
@@ -116,6 +117,23 @@ Exemple :
 ```json
 { "type": "pointSelected", "payload": { "key": "salon.mur-ouest", "x": 0.42, "y": 0.61 } }
 ```
+
+## Constructeur d'appartement
+
+Un logement construit (pièces et objets posés depuis Vue) ajoute ces messages. Les types
+`PlanPiece` et `PlanObjet` sont décrits dans `web/src/types/edl.ts` :
+
+| Sens         | Type               | Contenu |
+| ------------ | ------------------ | ------- |
+| Vue -> Unity | `loadPlan`         | `{ demo: boolean, pieces: PlanPiece[], objets: PlanObjet[] }` |
+| Vue -> Unity | `startPlacing`     | `{ type: string, key: string }` |
+| Vue -> Unity | `stopPlacing`      | `{}` |
+| Unity -> Vue | `planLoaded`       | `{ keys: string[] }` |
+| Unity -> Vue | `placed`           | `{ key, type, room, x, z, rotation }` |
+| Unity -> Vue | `placingCancelled` | `{}` |
+
+Côté Unity, `PlanBuilder` construit le logement et `PlacementTool` gère la pose
+(`unity/Assets/Scripts/Plan/`).
 
 ## Modifier le contrat
 

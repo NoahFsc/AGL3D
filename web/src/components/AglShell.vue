@@ -22,6 +22,7 @@ import navDemandes from '@/assets/agl/nav-demandes.svg'
 import navEtatsDesLieux from '@/assets/agl/nav-etats-des-lieux.svg'
 import navEcheances from '@/assets/agl/nav-echeances.svg'
 import navMessagerie from '@/assets/agl/nav-messagerie.svg'
+import { stockageActif } from '@/repositories'
 
 defineProps<{
   filAriane: string[]
@@ -275,10 +276,15 @@ const classeInfobulle =
 
         <div class="ml-auto flex items-center gap-3 max-md:ml-0">
           <span
+            v-if="stockageActif"
             class="flex items-center gap-1 rounded-full bg-neutrals-50/60 px-3 py-1 text-caption font-medium tracking-[0.96px] text-neutrals-300 uppercase md:whitespace-nowrap"
           >
-            <img :src="horsConnexion" alt="" />
-            Hors connexion · enregistré sur cet appareil
+            <img v-if="stockageActif === 'appareil'" :src="horsConnexion" alt="" />
+            {{
+              stockageActif === 'serveur'
+                ? 'Enregistré sur le serveur'
+                : 'Hors connexion · enregistré sur cet appareil'
+            }}
           </span>
           <button
             type="button"

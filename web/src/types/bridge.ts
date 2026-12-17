@@ -1,8 +1,11 @@
 /** Contrat de messages Vue <-> Unity (docs/contrat-messages.md, miroir de BridgeMessages.cs). */
-import type { ElementKey, Etat, PieceKey } from './edl'
+import type { CategorieElement, ElementKey, Etat, PieceKey, PlanObjet, PlanPiece } from './edl'
 
-/** Mode d'affichage. `accueil` : la maquette tourne lentement, vue d'ensemble. */
-export type ModeAffichage = 'accueil' | 'entree' | 'sortie' | 'comparer'
+/**
+ * Mode d'affichage. `accueil` : la maquette tourne lentement, vue d'ensemble.
+ * `construction` : pose d'objets sur un logement construit, caméra libre.
+ */
+export type ModeAffichage = 'accueil' | 'entree' | 'sortie' | 'comparer' | 'construction'
 
 /** Pièce ciblée par la caméra ; `overview` = vue d'ensemble de l'appartement. */
 export type CibleCamera = PieceKey | 'overview'
@@ -18,6 +21,35 @@ export interface PointPayload {
   etat: Etat | ''
   /** En mode Comparer, l'élément passe progressivement au rouge. */
   degrade: boolean
+  /** Vrai : pas d'étiquette dans la 3D (porte intérieure), le passage au rouge reste. */
+  sansEtiquette: boolean
+}
+
+/** Objet du catalogue du constructeur, défini côté Unity et envoyé dans `ready`. */
+export interface CatalogueItem {
+  /** Kebab-case, ex. `lit`. */
+  id: string
+  label: string
+  categorie: CategorieElement
+  /** Vide sauf pour les compteurs. */
+  unite: string
+  /** Adossé à un mur : Unity choisit sa rotation. */
+  mural: boolean
+  /**
+   * Emprise au sol sans rotation, relative au point d'ancrage, en mètres : x le long du mur,
+   * z vers l'intérieur. Absente avec un build Unity antérieur.
+   */
+  xMin?: number
+  xMax?: number
+  zMin?: number
+  zMax?: number
+}
+
+/** Revêtement de sol ou de murs, défini côté Unity et envoyé dans `ready`. */
+export interface Revetement {
+  id: string
+  label: string
+  cible: 'sol' | 'murs'
 }
 
 /* ----------------------------- Vue → Unity ----------------------------- */
@@ -30,6 +62,12 @@ export interface VueToUnityPayloads {
   select: { key: ElementKey | null }
   /** Pilotage du lapin au clavier, caméra derrière lui. */
   controleLapin: { actif: boolean }
+  /** `demo: true` : appartement de démo, le reste est ignoré. Unity répond `planLoaded`. */
+  loadPlan: { demo: boolean; pieces: PlanPiece[]; objets: PlanObjet[] }
+  /** Aperçu de l'objet `type` sous la souris. `key` vide : nouvel objet, sinon déplacement. */
+  startPlacing: { type: string; key: string }
+  /** Annule la pose en cours, sans réponse. */
+  stopPlacing: Record<string, never>
 }
 
 export type VueToUnityType = keyof VueToUnityPayloads
@@ -37,7 +75,14 @@ export type VueToUnityType = keyof VueToUnityPayloads
 /* ----------------------------- Unity → Vue ----------------------------- */
 
 export interface UnityToVuePayloads {
-  ready: { keys: ElementKey[] }
+  /** `catalogue` absent avec un build Unity antérieur au constructeur. */
+  ready: { keys: ElementKey[]; catalogue?: CatalogueItem[]; revetements?: Revetement[] }
+  /** Réponse à `loadPlan` : clés des éléments présents. */
+  planLoaded: { keys: ElementKey[] }
+  /** Objet posé : `key` vide pour un nouvel objet, `room` = pièce qui contient l'ancrage. */
+  placed: { key: string; type: string; room: PieceKey; x: number; z: number; rotation: number }
+  /** Échap pendant la pose. */
+  placingCancelled: Record<string, never>
   /** `x`, `y` normalisés [0..1] dans le canvas, origine en haut à gauche. */
   pointSelected: { key: ElementKey; x: number; y: number }
   /** Clic dans le vide : Vue ferme la fiche. */
